@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `001` |
-| **Status** | `Approved` |
+| **Status** | `Implemented (Pending Manual Device Verification)` |
 | **Target Phase** | Phase 1 |
 | **Related Issues** | `BUG-001` – `BUG-012`, `ARCH-001` – `ARCH-003`, `ARCH-005` |
 | **Last Updated** | `2026-12-26` |
@@ -169,12 +169,12 @@ override fun onDestroy() {
 
 ## 6. Acceptance Criteria
 
-- [ ] No `CAMERA` or `FOREGROUND_SERVICE_CAMERA` permission remains in `AndroidManifest.xml`.
-- [ ] Rotating the device or toggling Light/Dark theme does not interrupt an active strobe.
-- [ ] Stopping from the app OR notification Stop button **always** leaves the LED OFF (tested across 20 rapid start/stop cycles at max speed).
-- [ ] Tapping the notification opens `MainActivity`.
-- [ ] Turning the flashlight off from Android Quick Settings updates the Flasher UI within 1 second.
-- [ ] Opening the Camera app while Flasher is running shows a clear `"Flash in use by another app"` message instead of a fake ON state.
+- [x] No `CAMERA` or `FOREGROUND_SERVICE_CAMERA` permission remains in `AndroidManifest.xml`.
+- [ ] Rotating the device or toggling Light/Dark theme does not interrupt an active strobe. *(Architecture done; verify on device.)*
+- [ ] Stopping from the app OR notification Stop button **always** leaves the LED OFF (tested across 20 rapid start/stop cycles at max speed). *(Mutex & non-cancellable shutdown implemented; verify on device.)*
+- [ ] Tapping the notification opens `MainActivity`. *(PendingIntent added; verify on device.)*
+- [ ] Turning the flashlight off from Android Quick Settings updates the Flasher UI within 1 second. *(TorchCallback registered; verify on device.)*
+- [ ] Opening the Camera app while Flasher is running shows a clear `"Flash in use by another app"` message instead of a fake ON state. *(TorchCallback + Snackbar wired; verify on device.)*
 
 ## 7. Verification & Test Plan
 

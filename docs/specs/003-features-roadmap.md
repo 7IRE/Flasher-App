@@ -28,13 +28,13 @@ flowchart LR
 
 ### Phase 1 — Backend Reliability & Architecture Core
 *Spec: [`001-torch-backend-reliability.md`](./001-torch-backend-reliability.md)*
-- [ ] Package cleanup (`data/torch/`, `domain/`, `service/`, `ui/`)
-- [ ] `TorchController` interface + `Camera2TorchController` (`Mutex`, cached flash ID, `TorchCallback`)
-- [ ] `FlasherStateRepository` shared across UI & Service
-- [ ] `FlasherService` overhaul (`specialUse` FGS — Option A, `SupervisorJob`, `START_NOT_STICKY`, WakeLock, notification `PendingIntent` + Stop action + custom icon)
-- [ ] Remove unused `CAMERA` & `FOREGROUND_SERVICE_CAMERA` permissions
-- [ ] Migrate hardcoded dependencies to `gradle/libs.versions.toml`
-- [ ] Core unit tests (`FlashMode`, fake `TorchController`, `FlashViewModel`)
+- [x] Package cleanup (`data/torch/`, `domain/`, `service/`, `ui/`)
+- [x] `TorchController` interface + `Camera2TorchController` (`Mutex`, cached flash ID, `TorchCallback`)
+- [x] `FlasherStateRepository` shared across UI & Service
+- [x] `FlasherService` overhaul (`specialUse` FGS — Option A, `SupervisorJob`, `START_NOT_STICKY`, WakeLock, notification `PendingIntent` + Stop action + custom icon)
+- [x] Remove unused `CAMERA` & `FOREGROUND_SERVICE_CAMERA` permissions
+- [x] Migrate hardcoded dependencies to `gradle/libs.versions.toml`
+- [x] Core unit tests (`FlashMode`, fake `TorchController`, `FlashViewModel`)
 
 **Exit criteria**: Zero crashes on API 26–37, zero stuck-ON torch races, full state sync with Quick Settings & Camera app.
 

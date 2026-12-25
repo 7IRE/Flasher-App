@@ -1,3 +1,27 @@
 <resources>
     <string name="app_name">Flasher</string>
+
+    <!-- Notification -->
+    <string name="notification_channel_name">Flasher Active Light</string>
+    <string name="notification_channel_description">Shows controls while the flashlight or strobe is active.</string>
+    <string name="notification_title_steady">Flashlight is on</string>
+    <string name="notification_title_strobe">Strobe active (%.2f Hz)</string>
+    <string name="notification_text_tap_to_open">Tap to open Flasher</string>
+    <string name="notification_action_stop">Turn Off</string>
+
+    <!-- Accessibility & controls -->
+    <string name="cd_power_button">Power</string>
+    <string name="cd_steady_mode">Steady flashlight mode</string>
+    <string name="cd_strobe_preset">Strobe speed %1$s (%2$.2f hertz)</string>
+    <string name="flasher_state_on">On</string>
+    <string name="flasher_state_off">Off</string>
+    <string name="state_selected">Selected</string>
+    <string name="state_not_selected">Not selected</string>
+
+    <!-- Errors & hardware states -->
+    <string name="error_torch_unavailable">No camera flash unit is available on this device.</string>
+    <string name="error_torch_in_use">Flashlight is currently in use by another app.</string>
+    <string name="error_torch_thermal">Flashlight paused because the device is too warm.</string>
+    <string name="error_torch_generic">Unable to control flashlight: %1$s</string>
+    <string name="error_fgs_start_failed">Unable to start flashlight background service.</string>
 </resources>

@@ -1,9 +1,10 @@
-package com.its7ire.flasher.composables
+package com.its7ire.flasher.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,16 +27,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
+import com.its7ire.flasher.R
+import com.its7ire.flasher.ui.theme.AppTheme
 
 @Composable
 fun GlowingPowerButton(
     isOn: Boolean,
     onClick: () -> Unit,
-    Icon: ImageVector,
-    modifier: Modifier = Modifier // The parameter
+    icon: ImageVector,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    stateText: String = stringResource(if (isOn) R.string.flasher_state_on else R.string.flasher_state_off)
 ) {
     val glowAlpha by animateFloatAsState(
         targetValue = if (isOn) 1f else 0f,
@@ -43,16 +51,15 @@ fun GlowingPowerButton(
         label = "GlowAnimation"
     )
 
-    val neonBlue = MaterialTheme.colorScheme.primary
-    val darkGray = Color(0xFF333333)
-    val buttonSurface = Color(0xFF1E1E1E)
-    val iconTint = if (isOn) neonBlue else darkGray
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveRingColor = MaterialTheme.colorScheme.outlineVariant
+    val buttonSurface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val iconTint = if (isOn) activeColor else MaterialTheme.colorScheme.onSurfaceVariant
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(160.dp)
     ) {
-
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -65,7 +72,7 @@ fun GlowingPowerButton(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    neonBlue.copy(alpha = 0.6f * glowAlpha),
+                                    activeColor.copy(alpha = 0.6f * glowAlpha),
                                     Color.Transparent
                                 ),
                                 radius = ringRadius + (30.dp.toPx() * glowAlpha)
@@ -75,25 +82,29 @@ fun GlowingPowerButton(
                     }
 
                     drawCircle(
-                        color = if (isOn) neonBlue else darkGray,
+                        color = if (isOn) activeColor else inactiveRingColor,
                         radius = ringRadius,
                         style = Stroke(width = ringWidth)
                     )
                 }
         )
 
-        // The clickable button
         Box(
-            modifier = Modifier // <-- Capital 'M'
+            modifier = Modifier
                 .size(80.dp)
                 .clip(CircleShape)
                 .background(buttonSurface)
-                .clickable { onClick() },
+                .semantics { stateDescription = stateText }
+                .clickable(
+                    role = Role.Switch,
+                    onClickLabel = contentDescription,
+                    onClick = onClick
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icon,
-                contentDescription = "Power",
+                imageVector = icon,
+                contentDescription = contentDescription,
                 tint = iconTint,
                 modifier = Modifier.size(36.dp)
             )
@@ -101,20 +112,22 @@ fun GlowingPowerButton(
     }
 }
 
-@Preview
+@Preview(showBackground = true)
 @Composable
-fun preview() {
-    var isOn by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+private fun GlowingPowerButtonPreview() {
+    AppTheme(darkTheme = true, dynamicColor = false) {
+        var isOn by remember { mutableStateOf(false) }
 
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-        GlowingPowerButton(
-            isOn = isOn,
-            onClick = {
-                isOn = !isOn
-                toggleFlashlight(context, isOn)
-            },
-            Icon = Icons.Filled.PowerSettingsNew
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            GlowingPowerButton(
+                isOn = isOn,
+                onClick = { isOn = !isOn },
+                icon = Icons.Filled.PowerSettingsNew,
+                contentDescription = stringResource(R.string.cd_power_button)
+            )
+        }
     }
 }
