@@ -156,6 +156,40 @@ class FlashViewModelTest {
     }
 
     @Test
+    fun customSequence_addsRemovesAndStartsCustomMode() {
+        val repo = FlasherStateRepository()
+        val controller = FakeFlasherController()
+        val viewModel = buildVm(repo, controller)
+
+        viewModel.selectTab(UiModeTab.SEQUENCE)
+        val initialCount = viewModel.uiState.value.customSteps.size
+        viewModel.addCustomStep(com.its7ire.flasher.domain.TimedStep(isOn = true, durationMs = 300L))
+        assertEquals(initialCount + 1, viewModel.uiState.value.customSteps.size)
+
+        viewModel.removeCustomStep(0)
+        assertEquals(initialCount, viewModel.uiState.value.customSteps.size)
+
+        viewModel.togglePower()
+        val cmd = controller.commands.last() as Command.Start
+        assertTrue(cmd.mode is FlashMode.Custom)
+    }
+
+    @Test
+    fun hardwareTriggerPrefs_persistAndUpdateState() {
+        val repo = FlasherStateRepository()
+        val prefs = FakeUserPreferences()
+        val viewModel = buildVm(repo, FakeFlasherController(), prefs)
+
+        viewModel.setShakeToggleEnabled(true)
+        viewModel.setVolumeToggleEnabled(true)
+
+        assertTrue(prefs.stored.shakeToggleEnabled)
+        assertTrue(prefs.stored.volumeToggleEnabled)
+        assertTrue(viewModel.uiState.value.userPrefs.shakeToggleEnabled)
+        assertTrue(viewModel.uiState.value.userPrefs.volumeToggleEnabled)
+    }
+
+    @Test
     fun dismissError_clearsRepositoryError() {
         val repo = FlasherStateRepository()
         val viewModel = buildVm(repo)

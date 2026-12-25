@@ -8,6 +8,7 @@
     <string name="notification_title_strobe">Strobe active (%.2f Hz)</string>
     <string name="notification_title_morse">Morse: %1$s</string>
     <string name="notification_title_mic_sync">Sound Sync listening (on-device)</string>
+    <string name="notification_title_sequence">Custom sequence active</string>
     <string name="notification_text_tap_to_open">Tap to open Flasher</string>
     <string name="notification_action_stop">Turn Off</string>
 
@@ -27,6 +28,7 @@
     <string name="status_strobe">STROBE • %.1f Hz</string>
     <string name="status_morse">MORSE</string>
     <string name="status_mic_sync">MIC SYNC</string>
+    <string name="status_sequence">SEQUENCE</string>
     <string name="status_screen_rgb">SCREEN RGB</string>
     <string name="status_night_red">NIGHT RED</string>
     <string name="status_busy">CAMERA BUSY</string>
@@ -43,6 +45,7 @@
     <string name="mode_morse">Morse</string>
     <string name="mode_screen_rgb">RGB</string>
     <string name="mode_mic_sync">Sound</string>
+    <string name="mode_sequence">Sequence</string>
 
     <!-- Output targets -->
     <string name="target_label">Output</string>
@@ -153,6 +156,21 @@
     <string name="photo_warning_continue">I understand, continue</string>
     <string name="photo_warning_cancel">Cancel</string>
 
+    <!-- Custom Pattern Sequencer -->
+    <string name="sequence_controls_title">Custom Pattern Sequencer</string>
+    <string name="sequence_desc">Build a repeating ON/OFF step pattern (50 ms – 10 s per step, up to 32 steps).</string>
+    <string name="sequence_add_on">+ ON</string>
+    <string name="sequence_add_off">+ OFF</string>
+    <string name="sequence_duration_label">New step duration: %1$d ms</string>
+    <string name="sequence_step_on">ON %1$dms</string>
+    <string name="sequence_step_off">OFF %1$dms</string>
+    <string name="sequence_loop_label">Loop pattern</string>
+    <string name="sequence_reset">Reset</string>
+    <string name="cd_remove_step">Remove step %1$d</string>
+
+    <!-- Home Widget -->
+    <string name="widget_description">Quick controls for Torch, SOS Morse, and Screen RGB Light.</string>
+
     <!-- Settings sheet -->
     <string name="settings_title">Settings</string>
     <string name="cd_open_settings">Open settings</string>
@@ -162,13 +180,16 @@
     <string name="theme_system">System</string>
     <string name="settings_dynamic_color">Dynamic color (Android 12+)</string>
     <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_hardware_triggers">Hardware Triggers (while app is open)</string>
+    <string name="settings_shake_toggle">Double-shake to toggle</string>
+    <string name="settings_volume_toggle">Volume buttons toggle torch</string>
     <string name="settings_battery_guard">Battery Guard (auto-off)</string>
     <string name="settings_battery_guard_off">Off</string>
     <string name="settings_battery_guard_pct">%1$d%%</string>
     <string name="settings_battery_guard_desc">Automatically stops the light when battery reaches this level while unplugged.</string>
     <string name="settings_reset_warning">Reset photosensitive warning</string>
     <string name="settings_reset_warning_done">Warning reset</string>
-    <string name="settings_version">Flasher V2.0 (Phase 3)</string>
+    <string name="settings_version">Flasher V2.0 (All Phases Complete)</string>
 
     <!-- Accessibility & controls -->
     <string name="cd_power_button">Power</string>

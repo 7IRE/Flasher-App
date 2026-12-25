@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -71,6 +72,7 @@ import com.its7ire.flasher.domain.MorseConfig
 import com.its7ire.flasher.domain.SavedPreset
 import com.its7ire.flasher.domain.ScreenRgbConfig
 import com.its7ire.flasher.domain.ThemeMode
+import com.its7ire.flasher.domain.TimedStep
 import com.its7ire.flasher.domain.TorchHardwareState
 import com.its7ire.flasher.domain.UiModeTab
 import com.its7ire.flasher.ui.components.ControlLockBanner
@@ -79,6 +81,7 @@ import com.its7ire.flasher.ui.components.MicSyncControlCard
 import com.its7ire.flasher.ui.components.MorseControlCard
 import com.its7ire.flasher.ui.components.SavedPresetsBar
 import com.its7ire.flasher.ui.components.ScreenRgbControlCard
+import com.its7ire.flasher.ui.components.SequenceControlCard
 import com.its7ire.flasher.ui.components.SettingsBottomSheet
 import com.its7ire.flasher.ui.components.SteadyControlCard
 import com.its7ire.flasher.ui.components.StrobeControlCard
@@ -192,6 +195,10 @@ fun MainScreen(
         onLaunchScreenRgb = { viewModel.setScreenRgbFullscreen(true) },
         onLaunchNightVision = { viewModel.setNightVisionActive(true) },
         onUpdateMicSyncConfig = viewModel::updateMicSyncConfig,
+        onAddCustomStep = viewModel::addCustomStep,
+        onRemoveCustomStep = viewModel::removeCustomStep,
+        onResetCustomSteps = viewModel::resetCustomSteps,
+        onCustomLoopChange = viewModel::setCustomLoop,
         onRequestMicPermission = {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         },
@@ -273,6 +280,8 @@ fun MainScreen(
             onThemeModeChange = viewModel::setThemeMode,
             onDynamicColorChange = viewModel::setDynamicColorEnabled,
             onHapticsChange = viewModel::setHapticsEnabled,
+            onShakeToggleChange = viewModel::setShakeToggleEnabled,
+            onVolumeToggleChange = viewModel::setVolumeToggleEnabled,
             onBatteryGuardChange = viewModel::setBatteryGuardPercent,
             onResetWarning = {
                 viewModel.resetPhotosensitiveWarning()
@@ -299,6 +308,10 @@ internal fun MainScreenContent(
     onLaunchScreenRgb: () -> Unit,
     onLaunchNightVision: () -> Unit,
     onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
+    onAddCustomStep: (TimedStep) -> Unit,
+    onRemoveCustomStep: (Int) -> Unit,
+    onResetCustomSteps: () -> Unit,
+    onCustomLoopChange: (Boolean) -> Unit,
     onRequestMicPermission: () -> Unit,
     onApplySavedPreset: (SavedPreset) -> Unit,
     onDeleteSavedPreset: (String) -> Unit,
@@ -379,6 +392,10 @@ internal fun MainScreenContent(
                             onLaunchScreenRgb = onLaunchScreenRgb,
                             onLaunchNightVision = onLaunchNightVision,
                             onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                            onAddCustomStep = onAddCustomStep,
+                            onRemoveCustomStep = onRemoveCustomStep,
+                            onResetCustomSteps = onResetCustomSteps,
+                            onCustomLoopChange = onCustomLoopChange,
                             onRequestMicPermission = onRequestMicPermission,
                             onApplySavedPreset = onApplySavedPreset,
                             onDeleteSavedPreset = onDeleteSavedPreset,
@@ -419,6 +436,10 @@ internal fun MainScreenContent(
                         onLaunchScreenRgb = onLaunchScreenRgb,
                         onLaunchNightVision = onLaunchNightVision,
                         onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                        onAddCustomStep = onAddCustomStep,
+                        onRemoveCustomStep = onRemoveCustomStep,
+                        onResetCustomSteps = onResetCustomSteps,
+                        onCustomLoopChange = onCustomLoopChange,
                         onRequestMicPermission = onRequestMicPermission,
                         onApplySavedPreset = onApplySavedPreset,
                         onDeleteSavedPreset = onDeleteSavedPreset,
@@ -443,6 +464,7 @@ private fun TopStatusBar(
         state.isNightVisionActive -> stringResource(R.string.status_night_red)
         state.isScreenRgbFullscreen -> stringResource(R.string.status_screen_rgb)
         state.activeMode is FlashMode.MicSync -> stringResource(R.string.status_mic_sync)
+        state.activeMode is FlashMode.Custom -> stringResource(R.string.status_sequence)
         state.activeMode is FlashMode.Morse -> stringResource(R.string.status_morse)
         state.activeMode is FlashMode.Strobe -> stringResource(
             R.string.status_strobe,
@@ -529,7 +551,7 @@ private fun HeroPowerSection(
     val isRgbTab = state.selectedTab == UiModeTab.SCREEN_RGB
     val isActive = if (isRgbTab) state.isScreenRgbFullscreen else state.isOn
     val isPulsingLit = when (state.activeMode) {
-        is FlashMode.Strobe, is FlashMode.Morse -> state.isTorchLit || state.morseScreenLit
+        is FlashMode.Strobe, is FlashMode.Morse, is FlashMode.Custom -> state.isTorchLit || state.morseScreenLit
         is FlashMode.MicSync -> state.micSyncSample.isBeat || state.micSyncSample.level > 0.35f
         else -> isActive
     }
@@ -574,6 +596,10 @@ private fun ControlsPanel(
     onLaunchScreenRgb: () -> Unit,
     onLaunchNightVision: () -> Unit,
     onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
+    onAddCustomStep: (TimedStep) -> Unit,
+    onRemoveCustomStep: (Int) -> Unit,
+    onResetCustomSteps: () -> Unit,
+    onCustomLoopChange: (Boolean) -> Unit,
     onRequestMicPermission: () -> Unit,
     onApplySavedPreset: (SavedPreset) -> Unit,
     onDeleteSavedPreset: (String) -> Unit,
@@ -595,6 +621,7 @@ private fun ControlsPanel(
                 UiModeTab.MORSE -> stringResource(R.string.mode_morse)
                 UiModeTab.SCREEN_RGB -> stringResource(R.string.mode_screen_rgb)
                 UiModeTab.MIC_SYNC -> stringResource(R.string.mode_mic_sync)
+                UiModeTab.SEQUENCE -> stringResource(R.string.mode_sequence)
             }
             val icon = when (tab) {
                 UiModeTab.STEADY -> Icons.Filled.FlashlightOn
@@ -602,6 +629,7 @@ private fun ControlsPanel(
                 UiModeTab.MORSE -> Icons.Filled.Sos
                 UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
                 UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
+                UiModeTab.SEQUENCE -> Icons.Filled.Tune
             }
             FilterChip(
                 selected = state.selectedTab == tab,
@@ -656,6 +684,15 @@ private fun ControlsPanel(
             onRequestMicPermission = onRequestMicPermission,
             onUpdateConfig = onUpdateMicSyncConfig,
             onOpenScreenRgb = onLaunchScreenRgb,
+            enabled = controlsEnabled
+        )
+
+        UiModeTab.SEQUENCE -> SequenceControlCard(
+            state = state,
+            onAddStep = onAddCustomStep,
+            onRemoveStep = onRemoveCustomStep,
+            onResetSteps = onResetCustomSteps,
+            onLoopChange = onCustomLoopChange,
             enabled = controlsEnabled
         )
     }
@@ -805,6 +842,10 @@ private fun MainScreenDarkPreview() {
                 onLaunchScreenRgb = {},
                 onLaunchNightVision = {},
                 onUpdateMicSyncConfig = {},
+                onAddCustomStep = {},
+                onRemoveCustomStep = {},
+                onResetCustomSteps = {},
+                onCustomLoopChange = {},
                 onRequestMicPermission = {},
                 onApplySavedPreset = {},
                 onDeleteSavedPreset = {},

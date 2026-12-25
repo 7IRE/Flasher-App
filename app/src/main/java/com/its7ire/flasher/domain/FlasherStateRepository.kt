@@ -139,6 +139,14 @@ class FlasherStateRepository(
         _state.update { it.copy(micSyncSample = sample) }
     }
 
+    fun setCustomSteps(steps: List<TimedStep>) {
+        _state.update { it.copy(customSteps = CustomPattern.sanitize(steps)) }
+    }
+
+    fun setCustomLoop(loop: Boolean) {
+        _state.update { it.copy(customLoop = loop) }
+    }
+
     fun setSavedPresets(presets: List<SavedPreset>) {
         _state.update { it.copy(savedPresets = presets) }
     }

@@ -11,7 +11,8 @@ enum class UiModeTab {
     STROBE,
     MORSE,
     SCREEN_RGB,
-    MIC_SYNC
+    MIC_SYNC,
+    SEQUENCE
 }
 
 /**
@@ -51,6 +52,8 @@ data class FlasherState(
     val morseScreenLit: Boolean = false,
     val micSyncConfig: MicSyncConfig = MicSyncConfig(),
     val micSyncSample: MicSyncSample = MicSyncSample(),
+    val customSteps: List<TimedStep> = CustomPattern.defaultSteps,
+    val customLoop: Boolean = true,
     val savedPresets: List<SavedPreset> = emptyList(),
     val isControlLocked: Boolean = false,
     val userPrefs: UserPrefs = UserPrefs(),

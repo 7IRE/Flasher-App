@@ -27,7 +27,9 @@ class SharedPrefsUserPreferences(context: Context) : UserPreferences {
                 KEY_BATTERY_GUARD_PCT,
                 UserPrefs.DEFAULT_BATTERY_GUARD_PERCENT
             ).coerceIn(0, 50),
-            photosensitiveWarningAccepted = prefs.getBoolean(KEY_PHOTO_WARNING_ACCEPTED, false)
+            photosensitiveWarningAccepted = prefs.getBoolean(KEY_PHOTO_WARNING_ACCEPTED, false),
+            shakeToggleEnabled = prefs.getBoolean(KEY_SHAKE_TOGGLE, false),
+            volumeToggleEnabled = prefs.getBoolean(KEY_VOLUME_TOGGLE, false)
         )
     }
 
@@ -51,6 +53,14 @@ class SharedPrefsUserPreferences(context: Context) : UserPreferences {
         prefs.edit { putBoolean(KEY_PHOTO_WARNING_ACCEPTED, accepted) }
     }
 
+    override fun setShakeToggleEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SHAKE_TOGGLE, enabled) }
+    }
+
+    override fun setVolumeToggleEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_VOLUME_TOGGLE, enabled) }
+    }
+
     companion object {
         private const val PREFS_NAME = "flasher_prefs"
         private const val KEY_THEME_MODE = "theme_mode"
@@ -58,5 +68,7 @@ class SharedPrefsUserPreferences(context: Context) : UserPreferences {
         private const val KEY_HAPTICS = "haptics_enabled"
         private const val KEY_BATTERY_GUARD_PCT = "battery_guard_percent"
         private const val KEY_PHOTO_WARNING_ACCEPTED = "photosensitive_warning_accepted"
+        private const val KEY_SHAKE_TOGGLE = "shake_toggle_enabled"
+        private const val KEY_VOLUME_TOGGLE = "volume_toggle_enabled"
     }
 }

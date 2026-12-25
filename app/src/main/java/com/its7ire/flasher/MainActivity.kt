@@ -3,6 +3,7 @@ package com.its7ire.flasher
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.its7ire.flasher.data.sensor.ShakeTriggerController
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.OutputTarget
 import com.its7ire.flasher.domain.ThemeMode
@@ -36,6 +38,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private lateinit var viewModel: FlashViewModel
+    private lateinit var shakeTriggerController: ShakeTriggerController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +60,10 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             viewModel.handleShortcutAction(intent?.action)
         }
+        shakeTriggerController = ShakeTriggerController(
+            context = this,
+            onDoubleShake = { viewModel.togglePower() }
+        )
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,6 +82,14 @@ class MainActivity : ComponentActivity() {
                     SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
+            LaunchedEffect(state.userPrefs.shakeToggleEnabled) {
+                if (state.userPrefs.shakeToggleEnabled) {
+                    shakeTriggerController.start()
+                } else {
+                    shakeTriggerController.stop()
+                }
             }
 
             AppTheme(
@@ -136,6 +151,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::viewModel.isInitialized && ::shakeTriggerController.isInitialized &&
+            viewModel.uiState.value.userPrefs.shakeToggleEnabled
+        ) {
+            shakeTriggerController.start()
+        }
+    }
+
+    override fun onStop() {
+        if (::shakeTriggerController.isInitialized) {
+            shakeTriggerController.stop()
+        }
+        super.onStop()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (::viewModel.isInitialized &&
+            viewModel.uiState.value.userPrefs.volumeToggleEnabled &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            viewModel.togglePower()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onNewIntent(intent: Intent) {

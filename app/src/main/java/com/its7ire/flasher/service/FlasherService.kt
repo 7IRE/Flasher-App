@@ -216,8 +216,9 @@ class FlasherService : Service() {
                 }
                 stateRepository.setError(errorMessage)
                 shutdownCleanly()
-            } else if (mode is FlashMode.Morse && !mode.config.loop) {
-                // One-shot Morse message finished cleanly.
+            } else if ((mode is FlashMode.Morse && !mode.config.loop) ||
+                (mode is FlashMode.Custom && !mode.loop)
+            ) {
                 shutdownCleanly()
             }
         }
@@ -307,6 +308,7 @@ class FlasherService : Service() {
             is FlashMode.Strobe -> getString(R.string.notification_title_strobe, mode.safeFrequencyHz)
             is FlashMode.Morse -> getString(R.string.notification_title_morse, mode.config.message.take(24))
             is FlashMode.MicSync -> getString(R.string.notification_title_mic_sync)
+            is FlashMode.Custom -> getString(R.string.notification_title_sequence)
             is FlashMode.Steady, FlashMode.Off -> getString(R.string.notification_title_steady)
         }
 
@@ -336,7 +338,8 @@ class FlasherService : Service() {
     private fun updateWakeLock(mode: FlashMode) {
         val needsWakeLock = mode is FlashMode.Strobe ||
             mode is FlashMode.Morse ||
-            mode is FlashMode.MicSync
+            mode is FlashMode.MicSync ||
+            mode is FlashMode.Custom
         if (needsWakeLock) {
             val existing = wakeLock ?: powerManager?.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,

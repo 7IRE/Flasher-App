@@ -31,4 +31,12 @@ class FakeUserPreferences(
     override fun setPhotosensitiveWarningAccepted(accepted: Boolean) {
         stored = stored.copy(photosensitiveWarningAccepted = accepted)
     }
+
+    override fun setShakeToggleEnabled(enabled: Boolean) {
+        stored = stored.copy(shakeToggleEnabled = enabled)
+    }
+
+    override fun setVolumeToggleEnabled(enabled: Boolean) {
+        stored = stored.copy(volumeToggleEnabled = enabled)
+    }
 }

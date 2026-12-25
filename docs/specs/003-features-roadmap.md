@@ -74,14 +74,14 @@ flowchart LR
 ---
 
 ### Phase 4 — Power-User Features, Release Hardening & CI
-- [ ] **Home Screen Widget (Jetpack Glance)** — 1-tap Torch / SOS / favorite preset
-- [ ] **Custom Pattern Sequencer** — define custom On/Off duration or color-step sequences (import/export JSON optional)
-- [ ] **Hardware Shortcut Triggers** — optional double-shake (accelerometer, active-only/low-power) or volume-button toggle while screen/app is active
-- [ ] **Incoming Call / Notification Flash Alerts** — optional pulse flash for calls/notifications (off by default, clearly explains extra permissions required, respects DND)
-- [ ] Enable R8 release optimization & shrinking with verified keep rules (`BUILD-002`)
-- [ ] Compose UI + integration test suite & TalkBack audit
-- [ ] GitHub Actions CI (`./gradlew assembleDebug testDebugUnitTest lintDebug`)
-- [ ] Signed release checklist & Play Store `specialUse` / privacy declaration notes
+- [x] **Home Screen Widget (`AppWidgetProvider`)** — 1-tap Torch / SOS / RGB widget (zero-dependency `RemoteViews`)
+- [x] **Custom Pattern Sequencer** — define custom On/Off duration step sequences (50 ms–10 s, up to 32 steps, loop toggle)
+- [x] **Hardware Shortcut Triggers** — optional double-shake (foreground accelerometer) or volume-button toggle while app is open
+- [ ] **Incoming Call / Notification Flash Alerts** — documented as deferred opt-in spec [`006-call-notification-alerts.md`](./006-call-notification-alerts.md) to avoid adding sensitive permissions to the default app
+- [x] Enable R8 release optimization & shrinking with verified keep rules (`BUILD-002`)
+- [ ] Compose UI + integration test suite & TalkBack audit *(unit baseline complete: 45/45 passing)*
+- [x] GitHub Actions CI (`./gradlew assembleDebug testDebugUnitTest lintDebug`)
+- [x] Signed release checklist & Play Store `specialUse` / privacy declaration notes *(in `001` & `004` & `006`)*
 
 ---
 

@@ -40,11 +40,14 @@ object FlasherContract {
     const val EXTRA_MIC_THRESHOLD = "com.its7ire.flasher.extra.MIC_THRESHOLD"
     const val EXTRA_MIC_SMOOTHING = "com.its7ire.flasher.extra.MIC_SMOOTHING"
     const val EXTRA_MIC_PALETTE = "com.its7ire.flasher.extra.MIC_PALETTE"
+    const val EXTRA_CUSTOM_STEPS = "com.its7ire.flasher.extra.CUSTOM_STEPS"
+    const val EXTRA_CUSTOM_LOOP = "com.its7ire.flasher.extra.CUSTOM_LOOP"
 
     const val MODE_STEADY = "steady"
     const val MODE_STROBE = "strobe"
     const val MODE_MORSE = "morse"
     const val MODE_MIC_SYNC = "mic_sync"
+    const val MODE_CUSTOM = "custom"
 
     const val WAKE_LOCK_TAG = "Flasher::StrobeWakeLock"
     const val MAX_WAKE_LOCK_TIMEOUT_MS = 60 * 60 * 1_000L
@@ -84,6 +87,11 @@ object FlasherContract {
                 putExtra(EXTRA_MIC_THRESHOLD, mode.config.threshold)
                 putExtra(EXTRA_MIC_SMOOTHING, mode.config.smoothing)
                 putExtra(EXTRA_MIC_PALETTE, mode.config.palette.name)
+            }
+            is FlashMode.Custom -> {
+                putExtra(EXTRA_MODE_TYPE, MODE_CUSTOM)
+                putExtra(EXTRA_CUSTOM_STEPS, CustomPattern.encode(mode.steps))
+                putExtra(EXTRA_CUSTOM_LOOP, mode.loop)
             }
         }
     }
@@ -137,6 +145,12 @@ object FlasherContract {
                         palette = palette
                     )
                 )
+            }
+            MODE_CUSTOM -> {
+                val steps = CustomPattern.decode(getStringExtra(EXTRA_CUSTOM_STEPS))
+                    .ifEmpty { CustomPattern.defaultSteps }
+                val loop = getBooleanExtra(EXTRA_CUSTOM_LOOP, true)
+                FlashMode.Custom(steps = steps, loop = loop)
             }
             else -> null
         }

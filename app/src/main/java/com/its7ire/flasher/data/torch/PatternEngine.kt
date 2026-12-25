@@ -2,6 +2,7 @@ package com.its7ire.flasher.data.torch
 
 import com.its7ire.flasher.data.morse.MorseEncoder
 import com.its7ire.flasher.data.morse.MorseSymbolStep
+import com.its7ire.flasher.domain.CustomPattern
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.OutputTarget
 import com.its7ire.flasher.domain.TimedStep
@@ -26,6 +27,7 @@ class PatternEngine(
             is FlashMode.Strobe -> runSteps(mode.toSteps(), loop = true)
             is FlashMode.Morse -> runMorse(mode)
             is FlashMode.MicSync -> Result.success(Unit) // Driven by MicSyncEngine
+            is FlashMode.Custom -> runSteps(CustomPattern.sanitize(mode.steps), loop = mode.loop)
         }
     }
 

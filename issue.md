@@ -193,7 +193,7 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
     - `lifecycle-viewmodel-compose:2.6.1` (mismatched with `lifecycle-runtime-ktx:2.11.0`)
   - **Fix direction**: Move all dependencies to `gradle/libs.versions.toml` aligned with the BOM and lifecycle versions.
 
-- [ ] **BUILD-002** (`Medium`) — **R8 release shrinking/optimization disabled**
+- [x] **BUILD-002** (`Medium`) — **R8 release shrinking/optimization disabled**
   - **Location**: `app/build.gradle.kts:23-27` (`optimization { enable = false }`)
   - **Impact**: Larger release APK (especially with `material-icons-extended`).
   - **Fix direction**: Enable R8 optimization for release builds with verified keep rules in Phase 4.
@@ -206,7 +206,7 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
 
 ## 5. Testing (`TEST`)
 
-- [ ] **TEST-001** (`High`) — **Zero real unit or UI tests** *(Phase 1 added 18 passing unit tests across `FlashMode`, `FlasherStateRepository`, `PatternEngine`, and `FlashViewModel`; Compose UI tests remain in Phase 4.)*
+- [ ] **TEST-001** (`High`) — **Zero real unit or UI tests** *(Unit suite expanded to 45 passing tests across 12 test classes; Compose UI tests remain optional on emulator/device.)*
   - **Location**: `app/src/test/java/com/its7ire/flasher/ExampleUnitTest.kt`, `app/src/androidTest/java/com/its7ire/flasher/ExampleInstrumentedTest.kt`
   - **Fix direction**: Add JUnit tests for `FlashMode` timing, `MorseEncoder`, beat detector math (Mic Sync), `FlashViewModel` with fake `TorchController`, plus Compose UI tests for mode switching and accessibility labels.
 
@@ -219,4 +219,4 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
   - **Resolution**: Consolidated `.gitignore` and untracked `.idea/` via `git rm -r --cached .idea` while keeping local IDE files on disk.
 
 - [x] **REPO-002** (`Low`) — **Missing contributor, agent, audit, and spec docs**
-  - **Resolution**: Added `issue.md`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, and `docs/specs/`. *(GitHub Actions CI workflow remains queued for Phase 4.)*
+  - **Resolution**: Added `issue.md`, `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `docs/specs/`, and GitHub Actions CI (`.github/workflows/android-ci.yml`).

@@ -121,6 +121,11 @@ sealed interface FlashMode {
         val config: MicSyncConfig = MicSyncConfig()
     ) : FlashMode
 
+    data class Custom(
+        val steps: List<TimedStep> = CustomPattern.defaultSteps,
+        val loop: Boolean = true
+    ) : FlashMode
+
     companion object {
         val strobePresets: List<StrobePreset> = listOf(
             StrobePreset(label = "Slow", frequencyHz = 0.5f),

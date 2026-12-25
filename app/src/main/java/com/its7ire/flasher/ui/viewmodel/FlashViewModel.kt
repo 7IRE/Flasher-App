@@ -3,6 +3,7 @@ package com.its7ire.flasher.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.its7ire.flasher.data.morse.MorseEncoder
+import com.its7ire.flasher.domain.CustomPattern
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.FlasherContract
 import com.its7ire.flasher.domain.FlasherController
@@ -15,9 +16,9 @@ import com.its7ire.flasher.domain.PresetKind
 import com.its7ire.flasher.domain.PresetRepository
 import com.its7ire.flasher.domain.SavedPreset
 import com.its7ire.flasher.domain.ScreenRgbConfig
-import com.its7ire.flasher.domain.ScreenRgbEffect
 import com.its7ire.flasher.domain.TapTempoCalculator
 import com.its7ire.flasher.domain.ThemeMode
+import com.its7ire.flasher.domain.TimedStep
 import com.its7ire.flasher.domain.UiModeTab
 import com.its7ire.flasher.domain.UserPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,6 +119,10 @@ class FlashViewModel(
                 }
                 dispatchMode(FlashMode.MicSync(safeConfig))
             }
+            UiModeTab.SEQUENCE -> {
+                val steps = current.customSteps.ifEmpty { CustomPattern.defaultSteps }
+                dispatchMode(FlashMode.Custom(steps = steps, loop = current.customLoop))
+            }
             UiModeTab.SCREEN_RGB -> Unit
         }
     }
@@ -145,7 +150,8 @@ class FlashViewModel(
                 }
                 UiModeTab.MORSE,
                 UiModeTab.SCREEN_RGB,
-                UiModeTab.MIC_SYNC -> Unit
+                UiModeTab.MIC_SYNC,
+                UiModeTab.SEQUENCE -> Unit
             }
         }
     }
@@ -256,6 +262,45 @@ class FlashViewModel(
         }
     }
 
+    // --- Custom Pattern Sequencer ---
+    fun addCustomStep(step: TimedStep) {
+        if (uiState.value.isControlLocked) return
+        val updated = CustomPattern.sanitize(uiState.value.customSteps + step)
+        stateRepository.setCustomSteps(updated)
+        if (uiState.value.isServiceRunning && uiState.value.activeMode is FlashMode.Custom) {
+            flasherController.updateMode(FlashMode.Custom(updated, uiState.value.customLoop))
+        }
+    }
+
+    fun removeCustomStep(index: Int) {
+        if (uiState.value.isControlLocked) return
+        val currentSteps = uiState.value.customSteps
+        if (index !in currentSteps.indices || currentSteps.size <= 1) return
+        val updated = currentSteps.toMutableList().apply { removeAt(index) }
+        stateRepository.setCustomSteps(updated)
+        if (uiState.value.isServiceRunning && uiState.value.activeMode is FlashMode.Custom) {
+            flasherController.updateMode(FlashMode.Custom(updated, uiState.value.customLoop))
+        }
+    }
+
+    fun resetCustomSteps() {
+        if (uiState.value.isControlLocked) return
+        stateRepository.setCustomSteps(CustomPattern.defaultSteps)
+        if (uiState.value.isServiceRunning && uiState.value.activeMode is FlashMode.Custom) {
+            flasherController.updateMode(
+                FlashMode.Custom(CustomPattern.defaultSteps, uiState.value.customLoop)
+            )
+        }
+    }
+
+    fun setCustomLoop(loop: Boolean) {
+        if (uiState.value.isControlLocked) return
+        stateRepository.setCustomLoop(loop)
+        if (uiState.value.isServiceRunning && uiState.value.activeMode is FlashMode.Custom) {
+            flasherController.updateMode(FlashMode.Custom(uiState.value.customSteps, loop))
+        }
+    }
+
     // --- Saved Presets ---
     fun saveCurrentAsPreset(name: String) {
         val trimmed = name.trim().take(32)
@@ -294,6 +339,11 @@ class FlashViewModel(
                 id = UUID.randomUUID().toString(),
                 name = trimmed,
                 kind = PresetKind.MIC_SYNC
+            )
+            UiModeTab.SEQUENCE -> SavedPreset(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                kind = PresetKind.STEADY
             )
         }
         stateRepository.setSavedPresets(presetRepository.save(preset))
@@ -384,6 +434,16 @@ class FlashViewModel(
     fun setHapticsEnabled(enabled: Boolean) {
         userPreferences.setHapticsEnabled(enabled)
         stateRepository.updateUserPrefs { it.copy(hapticsEnabled = enabled) }
+    }
+
+    fun setShakeToggleEnabled(enabled: Boolean) {
+        userPreferences.setShakeToggleEnabled(enabled)
+        stateRepository.updateUserPrefs { it.copy(shakeToggleEnabled = enabled) }
+    }
+
+    fun setVolumeToggleEnabled(enabled: Boolean) {
+        userPreferences.setVolumeToggleEnabled(enabled)
+        stateRepository.updateUserPrefs { it.copy(volumeToggleEnabled = enabled) }
     }
 
     fun setBatteryGuardPercent(percent: Int) {

@@ -38,6 +38,8 @@ fun SettingsBottomSheet(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
+    onShakeToggleChange: (Boolean) -> Unit,
+    onVolumeToggleChange: (Boolean) -> Unit,
     onBatteryGuardChange: (Int) -> Unit,
     onResetWarning: () -> Unit
 ) {
@@ -99,6 +101,24 @@ fun SettingsBottomSheet(
                 title = stringResource(R.string.settings_haptics),
                 checked = userPrefs.hapticsEnabled,
                 onCheckedChange = onHapticsChange
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+
+            Text(
+                text = stringResource(R.string.settings_hardware_triggers),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            SettingToggleRow(
+                title = stringResource(R.string.settings_shake_toggle),
+                checked = userPrefs.shakeToggleEnabled,
+                onCheckedChange = onShakeToggleChange
+            )
+            SettingToggleRow(
+                title = stringResource(R.string.settings_volume_toggle),
+                checked = userPrefs.volumeToggleEnabled,
+                onCheckedChange = onVolumeToggleChange
             )
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))

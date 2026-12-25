@@ -11,7 +11,9 @@ data class UserPrefs(
     val dynamicColorEnabled: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val batteryGuardPercent: Int = DEFAULT_BATTERY_GUARD_PERCENT,
-    val photosensitiveWarningAccepted: Boolean = false
+    val photosensitiveWarningAccepted: Boolean = false,
+    val shakeToggleEnabled: Boolean = false,
+    val volumeToggleEnabled: Boolean = false
 ) {
     companion object {
         const val DEFAULT_BATTERY_GUARD_PERCENT = 10
@@ -26,4 +28,6 @@ interface UserPreferences {
     fun setHapticsEnabled(enabled: Boolean)
     fun setBatteryGuardPercent(percent: Int)
     fun setPhotosensitiveWarningAccepted(accepted: Boolean)
+    fun setShakeToggleEnabled(enabled: Boolean)
+    fun setVolumeToggleEnabled(enabled: Boolean)
 }
