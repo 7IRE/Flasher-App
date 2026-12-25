@@ -90,7 +90,7 @@ Spec: [`docs/specs/001-torch-backend-reliability.md`](./docs/specs/001-torch-bac
   - **Impact**: Battery drain, LED overheating, and photosensitive epilepsy risk.
   - **Fix direction**: Add configurable auto-off timer, battery/thermal guard, explicit `onTaskRemoved()` behavior (keep alive only while notification Stop action is active, or stop cleanly per setting), and warning dialog/badge for high-Hz strobe.
 
-- [ ] **BUG-012** (`Low`) — **Manifest marks camera and flash as strictly required**
+- [x] **BUG-012** (`Low`) — **Manifest marks camera and flash as strictly required**
   - **Location**: `app/src/main/AndroidManifest.xml:8-9`
   - **Root cause**: `android:required="true"` on both `android.hardware.camera` and `android.hardware.camera.flash`.
   - **Impact**: Prevents installation on flashless tablets/Chromebooks that could still use **Screen RGB Light** and **Screen Morse** modes.

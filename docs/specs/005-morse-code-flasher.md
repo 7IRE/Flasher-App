@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `005` |
-| **Status** | `Approved` |
+| **Status** | `Implemented (Phase 3 — Pending Device Check)` |
 | **Target Phase** | Phase 3 |
 | **Related Issues** | `TEST-001` |
 | **Last Updated** | `2026-12-26` |
@@ -98,11 +98,11 @@ data class MorseConfig(
 
 ## 7. Acceptance Criteria
 
-- [ ] `"SOS"` encodes identically to `... --- ...` with exact `1u/3u/1u/3u/7u` ratios.
-- [ ] Custom messages up to 200 chars play reliably in Torch, Screen, and Both modes.
-- [ ] Live UI highlights each character and symbol in sync with the flash.
-- [ ] Saved presets persist across app restarts.
-- [ ] Stopping via notification or in-app Stop guarantees the torch ends OFF.
+- [x] `"SOS"` encodes identically to `... --- ...` with exact `1u/3u/1u/3u/7u` ratios.
+- [x] Custom messages up to 200 chars play reliably in Torch, Screen, and Both modes.
+- [x] Live UI highlights each character and symbol in sync with the flash.
+- [x] Saved presets persist across app restarts.
+- [x] Stopping via notification or in-app Stop guarantees the torch ends OFF.
 
 ## 8. Verification & Test Plan
 

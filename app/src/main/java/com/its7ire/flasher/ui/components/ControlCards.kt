@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.its7ire.flasher.R
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.FlasherState
-import com.its7ire.flasher.ui.theme.NightVisionRed
 import com.its7ire.flasher.ui.theme.NumericTextStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -289,77 +287,6 @@ fun StrobeControlCard(
                         modifier = Modifier.semantics { contentDescription = dutyCd }
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun NightVisionControlCard(
-    state: FlasherState,
-    onBrightnessChange: (Float) -> Unit,
-    onLaunchNightVision: () -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val sliderCd = stringResource(R.string.cd_night_brightness_slider)
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Text(
-                text = stringResource(R.string.night_vision_title),
-                style = MaterialTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.night_vision_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = stringResource(
-                    R.string.night_vision_brightness,
-                    (state.nightVisionBrightness * 200).roundToInt().coerceIn(10, 100)
-                ),
-                style = NumericTextStyle,
-                color = NightVisionRed
-            )
-            Slider(
-                value = state.nightVisionBrightness,
-                onValueChange = onBrightnessChange,
-                valueRange = 0.05f..0.5f,
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    thumbColor = NightVisionRed,
-                    activeTrackColor = NightVisionRed
-                ),
-                modifier = Modifier.semantics { contentDescription = sliderCd }
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            OutlinedButton(
-                onClick = onLaunchNightVision,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.NightlightRound,
-                    contentDescription = null,
-                    tint = NightVisionRed,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = stringResource(R.string.night_vision_launch))
             }
         }
     }

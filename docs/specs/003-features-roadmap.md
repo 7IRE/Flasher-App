@@ -61,13 +61,13 @@ flowchart LR
 
 ### Phase 3 — Creative Modes & System Integration
 *Specs: [`004-screen-rgb-and-mic-sync.md`](./004-screen-rgb-and-mic-sync.md), [`005-morse-code-flasher.md`](./005-morse-code-flasher.md)*
-- [ ] **Configurable Morse Code Flasher** (custom messages, WPM, Farnsworth spacing, loop, presets incl. `SOS`, Torch / Screen / Both, live timeline, optional sidetone/haptic)
-- [ ] **Screen RGB Light** (fullscreen brightness override, HSV color picker, effects: Solid / Breathing / Rainbow / Candle Flicker / Siren, tap-to-hide HUD, `camera.flash required="false"`)
-- [ ] **Photography / Fill-Light Mode** (Kelvin `2000K–9000K` + tint slider + **dual-color split-screen gradient**)
-- [ ] **Sync to Sound (Mic Sync)** (on-device RAM-only `AudioRecord` beat/amplitude + 3-band color mapping driving Torch, Screen RGB, or Both; dynamic `specialUse|microphone` FGS)
-- [ ] **Quick Settings Tile** (`TileService` for 1-tap toggle from shade)
-- [ ] **App Shortcuts** (long-press launcher icon: `Torch`, `SOS`, `Screen RGB`, `Sound Sync`)
-- [ ] **Saved Presets** (create, rename, delete, recall favorite combos via DataStore — e.g., *"Bike Blinker 3 Hz"*, *"Warm Reading Lamp"*, *"Bass RGB"*)
+- [x] **Configurable Morse Code Flasher** (custom messages, WPM, Farnsworth spacing, loop, presets incl. `SOS`, Torch / Screen / Both, live timeline, optional sidetone/haptic)
+- [x] **Screen RGB Light** (fullscreen brightness override, HSV color picker, effects: Solid / Breathing / Rainbow / Candle Flicker / Siren, tap-to-hide HUD, `camera.flash required="false"`)
+- [x] **Photography / Fill-Light Mode** (Kelvin `2000K–9000K` + tint slider + **dual-color split-screen gradient**)
+- [x] **Sync to Sound (Mic Sync)** (on-device RAM-only `AudioRecord` beat/amplitude + 3-band color mapping driving Torch, Screen RGB, or Both; dynamic `specialUse|microphone` FGS)
+- [x] **Quick Settings Tile** (`TileService` for 1-tap toggle from shade)
+- [x] **App Shortcuts** (long-press launcher icon: `Torch`, `SOS`, `Screen RGB`, `Sound Sync`)
+- [x] **Saved Presets** (create, rename, delete, recall favorite combos via SharedPreferences/JSON — e.g., *"Bike Blinker 3 Hz"*, *"Warm 3200K"*, *"SOS"*)
 
 **Exit criteria**: Every mode shares `FlasherStateRepository` cleanly and degrades gracefully on devices without a flash or when optional permissions are denied.
 

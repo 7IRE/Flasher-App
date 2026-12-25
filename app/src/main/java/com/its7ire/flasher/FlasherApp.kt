@@ -1,11 +1,13 @@
 package com.its7ire.flasher
 
 import android.app.Application
+import com.its7ire.flasher.data.prefs.SharedPrefsPresetRepository
 import com.its7ire.flasher.data.prefs.SharedPrefsUserPreferences
 import com.its7ire.flasher.data.torch.Camera2TorchController
 import com.its7ire.flasher.data.torch.TorchController
 import com.its7ire.flasher.domain.FlasherController
 import com.its7ire.flasher.domain.FlasherStateRepository
+import com.its7ire.flasher.domain.PresetRepository
 import com.its7ire.flasher.domain.UserPreferences
 import com.its7ire.flasher.service.AndroidFlasherController
 import kotlinx.coroutines.CoroutineScope
@@ -14,13 +16,16 @@ import kotlinx.coroutines.SupervisorJob
 
 /**
  * Application-scoped dependency container shared across UI, Foreground Service,
- * and future Quick Settings Tile / Glance Widget entry points.
+ * Quick Settings Tile, and future Glance Widget entry points.
  */
 class FlasherApp : Application() {
 
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     lateinit var userPreferences: UserPreferences
+        private set
+
+    lateinit var presetRepository: PresetRepository
         private set
 
     lateinit var stateRepository: FlasherStateRepository
@@ -35,7 +40,11 @@ class FlasherApp : Application() {
     override fun onCreate() {
         super.onCreate()
         userPreferences = SharedPrefsUserPreferences(this)
-        stateRepository = FlasherStateRepository(initialPrefs = userPreferences.load())
+        presetRepository = SharedPrefsPresetRepository(this)
+        stateRepository = FlasherStateRepository(
+            initialPrefs = userPreferences.load(),
+            initialPresets = presetRepository.loadAll()
+        )
         torchController = Camera2TorchController(
             context = this,
             stateRepository = stateRepository

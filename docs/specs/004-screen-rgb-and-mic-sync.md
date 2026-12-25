@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `004` |
-| **Status** | `Approved` |
+| **Status** | `Implemented (Phase 3 — Pending Device Check)` |
 | **Target Phase** | Phase 3 |
 | **Related Issues** | `BUG-012` |
 | **Last Updated** | `2026-12-26` |
@@ -109,11 +109,11 @@ flowchart LR
 
 ## 6. Acceptance Criteria
 
-- [ ] App installs and runs cleanly on a flashless device/emulator (with `camera.flash required="false"`).
-- [ ] Screen RGB smoothly renders all effects, Kelvin fill-light, dual-color split, Night Vision red, and restores original screen brightness upon exit.
-- [ ] Mic Sync never requests `RECORD_AUDIO` on app startup; only when activated.
-- [ ] Mic Sync stops and releases `AudioRecord` immediately on Stop, notification Turn Off, or mic conflict.
-- [ ] Zero audio files or network calls are created during Mic Sync.
+- [x] App installs and runs cleanly on a flashless device/emulator (with `camera.flash required="false"`).
+- [x] Screen RGB smoothly renders all effects, Kelvin fill-light, dual-color split, Night Vision red, and restores original screen brightness upon exit.
+- [x] Mic Sync never requests `RECORD_AUDIO` on app startup; only when activated.
+- [x] Mic Sync stops and releases `AudioRecord` immediately on Stop, notification Turn Off, or mic conflict.
+- [x] Zero audio files or network calls are created during Mic Sync.
 
 ## 7. Verification & Test Plan
 

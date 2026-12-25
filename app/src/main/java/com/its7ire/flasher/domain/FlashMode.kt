@@ -2,24 +2,64 @@ package com.its7ire.flasher.domain
 
 import kotlin.math.roundToLong
 
-/**
- * Single timed lighting step reusable across Strobe, SOS, Morse, and Custom Sequencer modes.
- */
+enum class OutputTarget {
+    TORCH,
+    SCREEN,
+    BOTH
+}
+
+enum class MicSyncPalette {
+    NEON,
+    BASS_WARM,
+    RAINBOW,
+    SINGLE_COLOR
+}
+
 data class TimedStep(
     val isOn: Boolean,
     val durationMs: Long
 )
 
-/**
- * Represents a preset strobe option displayed in the UI.
- */
 data class StrobePreset(
     val label: String,
     val frequencyHz: Float
 )
 
+data class MorseConfig(
+    val message: String = "SOS",
+    val wpm: Int = 10,
+    val farnsworthEnabled: Boolean = false,
+    val farnsworthExtraMultiplier: Float = 2.0f,
+    val loop: Boolean = true,
+    val loopPauseMs: Long = 3_000L,
+    val target: OutputTarget = OutputTarget.TORCH,
+    val screenColorArgb: Int = 0xFFFFFFFF.toInt(),
+    val audioSidetoneEnabled: Boolean = false,
+    val hapticEnabled: Boolean = false
+)
+
+data class MicSyncConfig(
+    val target: OutputTarget = OutputTarget.BOTH,
+    val sensitivity: Float = 0.6f,
+    val threshold: Float = 0.25f,
+    val smoothing: Float = 0.35f,
+    val palette: MicSyncPalette = MicSyncPalette.NEON
+)
+
+data class ScreenRgbConfig(
+    val effect: ScreenRgbEffect = ScreenRgbEffect.SOLID,
+    val useKelvin: Boolean = false,
+    val kelvin: Float = 4_500f,
+    val tint: Float = 0f,
+    val primaryColorArgb: Int = 0xFF4DA3FF.toInt(),
+    val secondaryColorArgb: Int = 0xFFFF6B6B.toInt(),
+    val splitPosition: Float = 0.5f,
+    val splitVertical: Boolean = false,
+    val brightness: Float = 1.0f
+)
+
 /**
- * Single source of truth for flashlight operating modes.
+ * Single source of truth for flashlight and synchronized screen operating modes.
  */
 sealed interface FlashMode {
     data object Off : FlashMode
@@ -41,38 +81,23 @@ sealed interface FlashMode {
         val bpm: Int
             get() = (safeFrequencyHz * 60f).roundToLong().toInt()
 
-        /**
-         * Total cycle period in milliseconds derived from [safeFrequencyHz].
-         */
         val cyclePeriodMs: Long
             get() = (1_000f / safeFrequencyHz).roundToLong().coerceAtLeast(MIN_HALF_CYCLE_MS * 2)
 
-        /**
-         * LED ON duration in milliseconds, clamped to a safe hardware floor.
-         */
         fun onDurationMs(): Long {
             val raw = (cyclePeriodMs * safeDutyCycle).roundToLong()
             return raw.coerceIn(MIN_HALF_CYCLE_MS, cyclePeriodMs - MIN_HALF_CYCLE_MS)
         }
 
-        /**
-         * LED OFF duration in milliseconds, clamped to a safe hardware floor.
-         */
         fun offDurationMs(): Long {
             return (cyclePeriodMs - onDurationMs()).coerceAtLeast(MIN_HALF_CYCLE_MS)
         }
 
-        /**
-         * Builds the repeating ON/OFF step sequence for this strobe configuration.
-         */
         fun toSteps(): List<TimedStep> = listOf(
             TimedStep(isOn = true, durationMs = onDurationMs()),
             TimedStep(isOn = false, durationMs = offDurationMs())
         )
 
-        /**
-         * Frequencies above 3 Hz carry heightened photosensitive seizure risk.
-         */
         val isPhotosensitiveRisk: Boolean
             get() = safeFrequencyHz > PHOTOSENSITIVE_WARNING_HZ
 
@@ -87,6 +112,14 @@ sealed interface FlashMode {
             const val PHOTOSENSITIVE_WARNING_HZ = 3.0f
         }
     }
+
+    data class Morse(
+        val config: MorseConfig = MorseConfig()
+    ) : FlashMode
+
+    data class MicSync(
+        val config: MicSyncConfig = MicSyncConfig()
+    ) : FlashMode
 
     companion object {
         val strobePresets: List<StrobePreset> = listOf(

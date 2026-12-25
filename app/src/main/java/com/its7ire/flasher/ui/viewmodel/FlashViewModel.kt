@@ -2,10 +2,20 @@ package com.its7ire.flasher.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.its7ire.flasher.data.morse.MorseEncoder
 import com.its7ire.flasher.domain.FlashMode
+import com.its7ire.flasher.domain.FlasherContract
 import com.its7ire.flasher.domain.FlasherController
 import com.its7ire.flasher.domain.FlasherState
 import com.its7ire.flasher.domain.FlasherStateRepository
+import com.its7ire.flasher.domain.MicSyncConfig
+import com.its7ire.flasher.domain.MorseConfig
+import com.its7ire.flasher.domain.OutputTarget
+import com.its7ire.flasher.domain.PresetKind
+import com.its7ire.flasher.domain.PresetRepository
+import com.its7ire.flasher.domain.SavedPreset
+import com.its7ire.flasher.domain.ScreenRgbConfig
+import com.its7ire.flasher.domain.ScreenRgbEffect
 import com.its7ire.flasher.domain.TapTempoCalculator
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.domain.UiModeTab
@@ -13,15 +23,17 @@ import com.its7ire.flasher.domain.UserPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 /**
- * ViewModel exposing shared [FlasherState], coordinating [FlasherController] commands,
- * user preferences, Tap Tempo, Night Vision, Control Lock, and photosensitive warning flow.
+ * ViewModel exposing shared [FlasherState] and coordinating [FlasherController] commands,
+ * preferences, saved presets, Tap Tempo, Morse, Screen RGB, Mic Sync, Control Lock, and safety dialogs.
  */
 class FlashViewModel(
     private val stateRepository: FlasherStateRepository,
     private val flasherController: FlasherController,
     private val userPreferences: UserPreferences,
+    private val presetRepository: PresetRepository,
     private val tapTempoCalculator: TapTempoCalculator = TapTempoCalculator()
 ) : ViewModel() {
 
@@ -31,12 +43,42 @@ class FlashViewModel(
     val pendingPhotosensitiveMode: StateFlow<FlashMode.Strobe?> =
         _pendingPhotosensitiveMode.asStateFlow()
 
+    fun handleShortcutAction(action: String?) {
+        when (action) {
+            FlasherContract.SHORTCUT_TORCH -> {
+                stateRepository.setSelectedTab(UiModeTab.STEADY)
+                val current = uiState.value
+                val mode = FlashMode.Steady(
+                    strengthLevel = current.steadyStrengthLevel.takeIf { current.supportsTorchStrength }
+                )
+                dispatchMode(mode)
+            }
+            FlasherContract.SHORTCUT_SOS -> {
+                stateRepository.setSelectedTab(UiModeTab.MORSE)
+                val sosConfig = uiState.value.morseConfig.copy(
+                    message = "SOS",
+                    target = if (uiState.value.hasFlashUnit) OutputTarget.TORCH else OutputTarget.SCREEN,
+                    loop = true
+                )
+                stateRepository.updateMorseConfig { sosConfig }
+                dispatchMode(FlashMode.Morse(sosConfig))
+            }
+            FlasherContract.SHORTCUT_RGB -> {
+                stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
+                stateRepository.setScreenRgbFullscreen(true)
+            }
+            FlasherContract.SHORTCUT_MIC_SYNC -> {
+                stateRepository.setSelectedTab(UiModeTab.MIC_SYNC)
+            }
+        }
+    }
+
     fun togglePower() {
         val current = uiState.value
         if (current.isControlLocked) return
 
-        if (current.selectedTab == UiModeTab.NIGHT_RED) {
-            setNightVisionActive(!current.isNightVisionActive)
+        if (current.selectedTab == UiModeTab.SCREEN_RGB) {
+            setScreenRgbFullscreen(!current.isScreenRgbFullscreen)
             return
         }
 
@@ -45,17 +87,39 @@ class FlashViewModel(
             return
         }
 
-        val targetMode = when (current.selectedTab) {
-            UiModeTab.STEADY -> FlashMode.Steady(
-                strengthLevel = current.steadyStrengthLevel.takeIf { current.supportsTorchStrength }
+        when (current.selectedTab) {
+            UiModeTab.STEADY -> startOrUpdateWithSafetyCheck(
+                FlashMode.Steady(
+                    strengthLevel = current.steadyStrengthLevel.takeIf { current.supportsTorchStrength }
+                )
             )
-            UiModeTab.STROBE -> FlashMode.Strobe(
-                frequencyHz = current.selectedStrobeHz,
-                dutyCycle = current.selectedStrobeDuty
+            UiModeTab.STROBE -> startOrUpdateWithSafetyCheck(
+                FlashMode.Strobe(
+                    frequencyHz = current.selectedStrobeHz,
+                    dutyCycle = current.selectedStrobeDuty
+                )
             )
-            UiModeTab.NIGHT_RED -> return
+            UiModeTab.MORSE -> {
+                val preview = MorseEncoder.encodeToPreview(current.morseConfig.message)
+                if (preview.validCharCount > 0) {
+                    val safeConfig = if (!current.hasFlashUnit) {
+                        current.morseConfig.copy(target = OutputTarget.SCREEN)
+                    } else {
+                        current.morseConfig
+                    }
+                    dispatchMode(FlashMode.Morse(safeConfig))
+                }
+            }
+            UiModeTab.MIC_SYNC -> {
+                val safeConfig = if (!current.hasFlashUnit) {
+                    current.micSyncConfig.copy(target = OutputTarget.SCREEN)
+                } else {
+                    current.micSyncConfig
+                }
+                dispatchMode(FlashMode.MicSync(safeConfig))
+            }
+            UiModeTab.SCREEN_RGB -> Unit
         }
-        startOrUpdateWithSafetyCheck(targetMode)
     }
 
     fun selectTab(tab: UiModeTab) {
@@ -63,7 +127,7 @@ class FlashViewModel(
         if (current.isControlLocked) return
         stateRepository.setSelectedTab(tab)
 
-        // Live-switch torch mode when already running and switching between Steady/Strobe.
+        // Live-switch only between non-permission torch modes to avoid surprise mic prompts.
         if (current.isServiceRunning) {
             when (tab) {
                 UiModeTab.STEADY -> {
@@ -79,22 +143,10 @@ class FlashViewModel(
                     )
                     startOrUpdateWithSafetyCheck(mode)
                 }
-                UiModeTab.NIGHT_RED -> Unit
+                UiModeTab.MORSE,
+                UiModeTab.SCREEN_RGB,
+                UiModeTab.MIC_SYNC -> Unit
             }
-        }
-    }
-
-    fun setSteadyMode() {
-        if (uiState.value.isControlLocked) return
-        stateRepository.setSelectedTab(UiModeTab.STEADY)
-        val current = uiState.value
-        val mode = FlashMode.Steady(
-            strengthLevel = current.steadyStrengthLevel.takeIf { current.supportsTorchStrength }
-        )
-        if (current.isServiceRunning) {
-            flasherController.updateMode(mode)
-        } else {
-            flasherController.start(mode = mode, autoOffMs = current.autoOffDurationMs)
         }
     }
 
@@ -151,12 +203,149 @@ class FlashViewModel(
         stateRepository.setSelectedStrobeHz(hz)
         val current = uiState.value
         if (current.isServiceRunning && current.activeMode is FlashMode.Strobe) {
-            val mode = FlashMode.Strobe(frequencyHz = hz, dutyCycle = current.selectedStrobeDuty)
-            startOrUpdateWithSafetyCheck(mode)
+            startOrUpdateWithSafetyCheck(
+                FlashMode.Strobe(frequencyHz = hz, dutyCycle = current.selectedStrobeDuty)
+            )
         }
         return hz
     }
 
+    // --- Morse Code ---
+    fun updateMorseConfig(transform: (MorseConfig) -> MorseConfig) {
+        if (uiState.value.isControlLocked) return
+        stateRepository.updateMorseConfig(transform)
+        val current = uiState.value
+        if (current.isServiceRunning && current.activeMode is FlashMode.Morse) {
+            val preview = MorseEncoder.encodeToPreview(current.morseConfig.message)
+            if (preview.validCharCount > 0) {
+                flasherController.updateMode(FlashMode.Morse(current.morseConfig))
+            }
+        }
+    }
+
+    // --- Screen RGB & Night Vision ---
+    fun updateScreenRgbConfig(transform: (ScreenRgbConfig) -> ScreenRgbConfig) {
+        if (uiState.value.isControlLocked) return
+        stateRepository.updateScreenRgbConfig(transform)
+    }
+
+    fun setScreenRgbFullscreen(active: Boolean) {
+        if (!active && uiState.value.isControlLocked) return
+        stateRepository.setScreenRgbFullscreen(active)
+        if (active) {
+            stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
+        }
+    }
+
+    fun setNightVisionActive(active: Boolean) {
+        if (!active && uiState.value.isControlLocked) return
+        stateRepository.setNightVisionActive(active)
+    }
+
+    fun setNightVisionBrightness(brightness: Float) {
+        stateRepository.setNightVisionBrightness(brightness)
+    }
+
+    // --- Mic Sync ---
+    fun updateMicSyncConfig(transform: (MicSyncConfig) -> MicSyncConfig) {
+        if (uiState.value.isControlLocked) return
+        stateRepository.updateMicSyncConfig(transform)
+        val current = uiState.value
+        if (current.isServiceRunning && current.activeMode is FlashMode.MicSync) {
+            flasherController.updateMode(FlashMode.MicSync(current.micSyncConfig))
+        }
+    }
+
+    // --- Saved Presets ---
+    fun saveCurrentAsPreset(name: String) {
+        val trimmed = name.trim().take(32)
+        if (trimmed.isEmpty()) return
+        val current = uiState.value
+        val preset = when (current.selectedTab) {
+            UiModeTab.STEADY -> SavedPreset(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                kind = PresetKind.STEADY
+            )
+            UiModeTab.STROBE -> SavedPreset(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                kind = PresetKind.STROBE,
+                strobeHz = current.selectedStrobeHz,
+                strobeDuty = current.selectedStrobeDuty
+            )
+            UiModeTab.MORSE -> SavedPreset(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                kind = PresetKind.MORSE,
+                morseMessage = current.morseConfig.message,
+                morseWpm = current.morseConfig.wpm
+            )
+            UiModeTab.SCREEN_RGB -> SavedPreset(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                kind = PresetKind.SCREEN_RGB,
+                rgbEffect = current.screenRgbConfig.effect,
+                rgbColorArgb = current.screenRgbConfig.primaryColorArgb,
+                rgbSecondaryColorArgb = current.screenRgbConfig.secondaryColorArgb,
+                rgbKelvin = current.screenRgbConfig.kelvin
+            )
+            UiModeTab.MIC_SYNC -> SavedPreset(
+                id = UUID.randomUUID().toString(),
+                name = trimmed,
+                kind = PresetKind.MIC_SYNC
+            )
+        }
+        stateRepository.setSavedPresets(presetRepository.save(preset))
+    }
+
+    fun applyPreset(preset: SavedPreset) {
+        if (uiState.value.isControlLocked) return
+        when (preset.kind) {
+            PresetKind.STEADY -> {
+                stateRepository.setSelectedTab(UiModeTab.STEADY)
+                dispatchMode(FlashMode.Steady())
+            }
+            PresetKind.STROBE -> {
+                stateRepository.setSelectedTab(UiModeTab.STROBE)
+                stateRepository.setSelectedStrobeHz(preset.strobeHz)
+                stateRepository.setSelectedStrobeDuty(preset.strobeDuty)
+                startOrUpdateWithSafetyCheck(
+                    FlashMode.Strobe(frequencyHz = preset.strobeHz, dutyCycle = preset.strobeDuty)
+                )
+            }
+            PresetKind.MORSE -> {
+                stateRepository.setSelectedTab(UiModeTab.MORSE)
+                val updated = uiState.value.morseConfig.copy(
+                    message = preset.morseMessage,
+                    wpm = preset.morseWpm
+                )
+                stateRepository.updateMorseConfig { updated }
+                dispatchMode(FlashMode.Morse(updated))
+            }
+            PresetKind.SCREEN_RGB -> {
+                stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
+                stateRepository.updateScreenRgbConfig {
+                    it.copy(
+                        effect = preset.rgbEffect,
+                        primaryColorArgb = preset.rgbColorArgb,
+                        secondaryColorArgb = preset.rgbSecondaryColorArgb,
+                        kelvin = preset.rgbKelvin
+                    )
+                }
+                stateRepository.setScreenRgbFullscreen(true)
+            }
+            PresetKind.MIC_SYNC -> {
+                stateRepository.setSelectedTab(UiModeTab.MIC_SYNC)
+            }
+        }
+    }
+
+    fun deletePreset(id: String) {
+        stateRepository.setSavedPresets(presetRepository.delete(id))
+    }
+
+    // --- Safety, Timer, Lock & Settings ---
     fun confirmPhotosensitiveWarning() {
         val pending = _pendingPhotosensitiveMode.value ?: return
         _pendingPhotosensitiveMode.value = null
@@ -167,18 +356,6 @@ class FlashViewModel(
 
     fun dismissPhotosensitiveWarning() {
         _pendingPhotosensitiveMode.value = null
-    }
-
-    fun setNightVisionActive(active: Boolean) {
-        if (!active && uiState.value.isControlLocked) return
-        stateRepository.setNightVisionActive(active)
-        if (active) {
-            stateRepository.setSelectedTab(UiModeTab.NIGHT_RED)
-        }
-    }
-
-    fun setNightVisionBrightness(brightness: Float) {
-        stateRepository.setNightVisionBrightness(brightness)
     }
 
     fun setAutoOffDuration(durationMs: Long?) {
@@ -248,14 +425,20 @@ class FlashViewModel(
         fun factory(
             stateRepository: FlasherStateRepository,
             flasherController: FlasherController,
-            userPreferences: UserPreferences
+            userPreferences: UserPreferences,
+            presetRepository: PresetRepository
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass.isAssignableFrom(FlashViewModel::class.java)) {
                     "Unknown ViewModel class: ${modelClass.name}"
                 }
-                return FlashViewModel(stateRepository, flasherController, userPreferences) as T
+                return FlashViewModel(
+                    stateRepository = stateRepository,
+                    flasherController = flasherController,
+                    userPreferences = userPreferences,
+                    presetRepository = presetRepository
+                ) as T
             }
         }
     }

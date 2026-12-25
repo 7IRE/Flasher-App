@@ -1,11 +1,13 @@
 package com.its7ire.flasher
 
-import android.graphics.Color
+import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,36 +20,49 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import com.its7ire.flasher.domain.FlashMode
+import com.its7ire.flasher.domain.OutputTarget
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.ui.screen.MainScreen
 import com.its7ire.flasher.ui.screen.NightVisionOverlay
+import com.its7ire.flasher.ui.screen.ScreenRgbOverlay
 import com.its7ire.flasher.ui.theme.AppTheme
 import com.its7ire.flasher.ui.viewmodel.FlashViewModel
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private lateinit var viewModel: FlashViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
         val app = application as FlasherApp
+        viewModel = ViewModelProvider(
+            this,
+            FlashViewModel.factory(
+                stateRepository = app.stateRepository,
+                flasherController = app.flasherController,
+                userPreferences = app.userPreferences,
+                presetRepository = app.presetRepository
+            )
+        )[FlashViewModel::class.java]
+
+        if (savedInstanceState == null) {
+            viewModel.handleShortcutAction(intent?.action)
+        }
 
         setContent {
-            val viewModel: FlashViewModel = viewModel(
-                factory = FlashViewModel.factory(
-                    stateRepository = app.stateRepository,
-                    flasherController = app.flasherController,
-                    userPreferences = app.userPreferences
-                )
-            )
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val useDarkBars = when {
-                state.isNightVisionActive -> true
+                state.isNightVisionActive || state.isScreenRgbFullscreen -> true
                 state.userPrefs.themeMode == ThemeMode.DARK -> true
                 state.userPrefs.themeMode == ThemeMode.LIGHT -> false
                 else -> systemDark
@@ -55,9 +70,9 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(useDarkBars) {
                 val style = if (useDarkBars) {
-                    SystemBarStyle.dark(Color.TRANSPARENT)
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 } else {
-                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
@@ -85,6 +100,31 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    if (state.activeMode is FlashMode.Morse &&
+                        (state.activeMode as FlashMode.Morse).config.target != OutputTarget.TORCH &&
+                        state.morseScreenLit
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color((state.activeMode as FlashMode.Morse).config.screenColorArgb))
+                        )
+                    }
+
+                    if (state.isScreenRgbFullscreen) {
+                        ScreenRgbOverlay(
+                            config = state.screenRgbConfig,
+                            autoOffRemainingMs = state.autoOffRemainingMs,
+                            isMicSyncActive = state.activeMode is FlashMode.MicSync,
+                            micPalette = state.micSyncConfig.palette,
+                            micSample = state.micSyncSample,
+                            onBrightnessChange = { b ->
+                                viewModel.updateScreenRgbConfig { it.copy(brightness = b) }
+                            },
+                            onDismiss = { viewModel.setScreenRgbFullscreen(false) }
+                        )
+                    }
+
                     if (state.isNightVisionActive) {
                         NightVisionOverlay(
                             brightness = state.nightVisionBrightness,
@@ -95,6 +135,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (::viewModel.isInitialized) {
+            viewModel.handleShortcutAction(intent.action)
         }
     }
 }

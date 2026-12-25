@@ -1,12 +1,17 @@
 package com.its7ire.flasher.domain
 
+import com.its7ire.flasher.data.audio.MicSyncSample
+import com.its7ire.flasher.data.morse.MorseSymbolStep
+
 /**
- * Mode tab currently selected in the main UI.
+ * Mode tabs available in the main UI.
  */
 enum class UiModeTab {
     STEADY,
     STROBE,
-    NIGHT_RED
+    MORSE,
+    SCREEN_RGB,
+    MIC_SYNC
 }
 
 /**
@@ -39,6 +44,14 @@ data class FlasherState(
     val autoOffRemainingMs: Long? = null,
     val isNightVisionActive: Boolean = false,
     val nightVisionBrightness: Float = 0.12f,
+    val isScreenRgbFullscreen: Boolean = false,
+    val screenRgbConfig: ScreenRgbConfig = ScreenRgbConfig(),
+    val morseConfig: MorseConfig = MorseConfig(),
+    val morseActiveStep: MorseSymbolStep? = null,
+    val morseScreenLit: Boolean = false,
+    val micSyncConfig: MicSyncConfig = MicSyncConfig(),
+    val micSyncSample: MicSyncSample = MicSyncSample(),
+    val savedPresets: List<SavedPreset> = emptyList(),
     val isControlLocked: Boolean = false,
     val userPrefs: UserPrefs = UserPrefs(),
     val lastError: String? = null

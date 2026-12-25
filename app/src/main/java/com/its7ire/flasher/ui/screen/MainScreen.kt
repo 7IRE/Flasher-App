@@ -10,8 +10,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,21 +25,21 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,12 +66,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.its7ire.flasher.R
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.FlasherState
+import com.its7ire.flasher.domain.MicSyncConfig
+import com.its7ire.flasher.domain.MorseConfig
+import com.its7ire.flasher.domain.SavedPreset
+import com.its7ire.flasher.domain.ScreenRgbConfig
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.domain.TorchHardwareState
 import com.its7ire.flasher.domain.UiModeTab
 import com.its7ire.flasher.ui.components.ControlLockBanner
 import com.its7ire.flasher.ui.components.GlowingPowerButton
-import com.its7ire.flasher.ui.components.NightVisionControlCard
+import com.its7ire.flasher.ui.components.MicSyncControlCard
+import com.its7ire.flasher.ui.components.MorseControlCard
+import com.its7ire.flasher.ui.components.SavedPresetsBar
+import com.its7ire.flasher.ui.components.ScreenRgbControlCard
 import com.its7ire.flasher.ui.components.SettingsBottomSheet
 import com.its7ire.flasher.ui.components.SteadyControlCard
 import com.its7ire.flasher.ui.components.StrobeControlCard
@@ -94,7 +99,11 @@ fun MainScreen(
     val context = LocalContext.current
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showSavePresetDialog by rememberSaveable { mutableStateOf(false) }
+    var presetNameDraft by rememberSaveable { mutableStateOf("") }
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
+    var pendingStartMicAfterGrant by rememberSaveable { mutableStateOf(false) }
+
     var notificationsGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -105,9 +114,33 @@ fun MainScreen(
         )
     }
 
+    var micGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted -> notificationsGranted = granted }
+    )
+
+    val micPermissionDeniedMsg = stringResource(R.string.error_mic_permission_required)
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { granted ->
+            micGranted = granted
+            if (granted && pendingStartMicAfterGrant) {
+                pendingStartMicAfterGrant = false
+                viewModel.togglePower()
+            } else if (!granted) {
+                pendingStartMicAfterGrant = false
+                onShowMessage(micPermissionDeniedMsg)
+            }
+        }
     )
 
     LaunchedEffect(state.lastError) {
@@ -130,11 +163,17 @@ fun MainScreen(
 
     MainScreenContent(
         state = state,
+        hasMicPermission = micGranted,
         showNotificationBanner = !notificationsGranted &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             askedNotifications,
         onTogglePower = {
-            if (!state.isOn && state.selectedTab != UiModeTab.NIGHT_RED) {
+            if (!state.isOn && state.selectedTab == UiModeTab.MIC_SYNC && !micGranted) {
+                pendingStartMicAfterGrant = true
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                return@MainScreenContent
+            }
+            if (!state.isOn && state.selectedTab != UiModeTab.SCREEN_RGB) {
                 requestNotificationsIfNeeded()
             }
             viewModel.togglePower()
@@ -148,8 +187,25 @@ fun MainScreen(
         },
         onDutyCycleChange = viewModel::setStrobeDutyCycle,
         onTapTempo = { viewModel.recordTapTempo(SystemClock.elapsedRealtime()) },
-        onNightBrightnessChange = viewModel::setNightVisionBrightness,
+        onUpdateMorseConfig = viewModel::updateMorseConfig,
+        onUpdateScreenRgbConfig = viewModel::updateScreenRgbConfig,
+        onLaunchScreenRgb = { viewModel.setScreenRgbFullscreen(true) },
         onLaunchNightVision = { viewModel.setNightVisionActive(true) },
+        onUpdateMicSyncConfig = viewModel::updateMicSyncConfig,
+        onRequestMicPermission = {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        },
+        onApplySavedPreset = { preset ->
+            if (preset.kind == com.its7ire.flasher.domain.PresetKind.MIC_SYNC && !micGranted) {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+            viewModel.applyPreset(preset)
+        },
+        onDeleteSavedPreset = viewModel::deletePreset,
+        onOpenSavePresetDialog = {
+            presetNameDraft = ""
+            showSavePresetDialog = true
+        },
         onAutoOffChange = viewModel::setAutoOffDuration,
         onToggleLock = { viewModel.setControlLocked(!state.isControlLocked) },
         onOpenSettings = { showSettings = true },
@@ -179,6 +235,37 @@ fun MainScreen(
         )
     }
 
+    if (showSavePresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = { Text(stringResource(R.string.presets_dialog_title)) },
+            text = {
+                OutlinedTextField(
+                    value = presetNameDraft,
+                    onValueChange = { presetNameDraft = it.take(32) },
+                    label = { Text(stringResource(R.string.presets_name_label)) },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = presetNameDraft.isNotBlank(),
+                    onClick = {
+                        viewModel.saveCurrentAsPreset(presetNameDraft)
+                        showSavePresetDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.presets_confirm_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) {
+                    Text(stringResource(R.string.presets_cancel))
+                }
+            }
+        )
+    }
+
     if (showSettings) {
         SettingsBottomSheet(
             userPrefs = state.userPrefs,
@@ -198,6 +285,7 @@ fun MainScreen(
 @Composable
 internal fun MainScreenContent(
     state: FlasherState,
+    hasMicPermission: Boolean,
     showNotificationBanner: Boolean,
     onTogglePower: () -> Unit,
     onSelectTab: (UiModeTab) -> Unit,
@@ -206,8 +294,15 @@ internal fun MainScreenContent(
     onSelectPreset: (Float) -> Unit,
     onDutyCycleChange: (Float) -> Unit,
     onTapTempo: () -> Unit,
-    onNightBrightnessChange: (Float) -> Unit,
+    onUpdateMorseConfig: ((MorseConfig) -> MorseConfig) -> Unit,
+    onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
+    onLaunchScreenRgb: () -> Unit,
     onLaunchNightVision: () -> Unit,
+    onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
+    onRequestMicPermission: () -> Unit,
+    onApplySavedPreset: (SavedPreset) -> Unit,
+    onDeleteSavedPreset: (String) -> Unit,
+    onOpenSavePresetDialog: () -> Unit,
     onAutoOffChange: (Long?) -> Unit,
     onToggleLock: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -247,7 +342,7 @@ internal fun MainScreenContent(
                 ) {
                     Column(
                         modifier = Modifier
-                            .weight(0.45f)
+                            .weight(0.42f)
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -262,7 +357,7 @@ internal fun MainScreenContent(
 
                     Column(
                         modifier = Modifier
-                            .weight(0.55f)
+                            .weight(0.58f)
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -270,6 +365,7 @@ internal fun MainScreenContent(
                         Spacer(modifier = Modifier.height(4.dp))
                         ControlsPanel(
                             state = state,
+                            hasMicPermission = hasMicPermission,
                             controlsEnabled = controlsEnabled,
                             showNotificationBanner = showNotificationBanner,
                             onSelectTab = onSelectTab,
@@ -278,8 +374,15 @@ internal fun MainScreenContent(
                             onSelectPreset = onSelectPreset,
                             onDutyCycleChange = onDutyCycleChange,
                             onTapTempo = onTapTempo,
-                            onNightBrightnessChange = onNightBrightnessChange,
+                            onUpdateMorseConfig = onUpdateMorseConfig,
+                            onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
+                            onLaunchScreenRgb = onLaunchScreenRgb,
                             onLaunchNightVision = onLaunchNightVision,
+                            onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                            onRequestMicPermission = onRequestMicPermission,
+                            onApplySavedPreset = onApplySavedPreset,
+                            onDeleteSavedPreset = onDeleteSavedPreset,
+                            onOpenSavePresetDialog = onOpenSavePresetDialog,
                             onAutoOffChange = onAutoOffChange,
                             onRequestNotifications = onRequestNotifications
                         )
@@ -292,9 +395,9 @@ internal fun MainScreenContent(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     HeroPowerSection(
                         state = state,
                         enabled = controlsEnabled,
@@ -302,6 +405,7 @@ internal fun MainScreenContent(
                     )
                     ControlsPanel(
                         state = state,
+                        hasMicPermission = hasMicPermission,
                         controlsEnabled = controlsEnabled,
                         showNotificationBanner = showNotificationBanner,
                         onSelectTab = onSelectTab,
@@ -310,8 +414,15 @@ internal fun MainScreenContent(
                         onSelectPreset = onSelectPreset,
                         onDutyCycleChange = onDutyCycleChange,
                         onTapTempo = onTapTempo,
-                        onNightBrightnessChange = onNightBrightnessChange,
+                        onUpdateMorseConfig = onUpdateMorseConfig,
+                        onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
+                        onLaunchScreenRgb = onLaunchScreenRgb,
                         onLaunchNightVision = onLaunchNightVision,
+                        onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                        onRequestMicPermission = onRequestMicPermission,
+                        onApplySavedPreset = onApplySavedPreset,
+                        onDeleteSavedPreset = onDeleteSavedPreset,
+                        onOpenSavePresetDialog = onOpenSavePresetDialog,
                         onAutoOffChange = onAutoOffChange,
                         onRequestNotifications = onRequestNotifications
                     )
@@ -330,6 +441,9 @@ private fun TopStatusBar(
 ) {
     val statusText = when {
         state.isNightVisionActive -> stringResource(R.string.status_night_red)
+        state.isScreenRgbFullscreen -> stringResource(R.string.status_screen_rgb)
+        state.activeMode is FlashMode.MicSync -> stringResource(R.string.status_mic_sync)
+        state.activeMode is FlashMode.Morse -> stringResource(R.string.status_morse)
         state.activeMode is FlashMode.Strobe -> stringResource(
             R.string.status_strobe,
             state.activeMode.safeFrequencyHz
@@ -343,14 +457,14 @@ private fun TopStatusBar(
 
     val pillColor = when {
         state.isNightVisionActive -> NightVisionRed.copy(alpha = 0.25f)
-        state.isOn -> MaterialTheme.colorScheme.primaryContainer
+        state.isOn || state.isScreenRgbFullscreen -> MaterialTheme.colorScheme.primaryContainer
         state.hardwareState is TorchHardwareState.InUseByOtherApp ||
             state.hardwareState is TorchHardwareState.ThermalLimited -> MaterialTheme.colorScheme.errorContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val pillTextColor = when {
         state.isNightVisionActive -> NightVisionRed
-        state.isOn -> MaterialTheme.colorScheme.onPrimaryContainer
+        state.isOn || state.isScreenRgbFullscreen -> MaterialTheme.colorScheme.onPrimaryContainer
         state.hardwareState is TorchHardwareState.InUseByOtherApp ||
             state.hardwareState is TorchHardwareState.ThermalLimited -> MaterialTheme.colorScheme.onErrorContainer
         else -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -412,15 +526,20 @@ private fun HeroPowerSection(
     enabled: Boolean,
     onTogglePower: () -> Unit
 ) {
-    val isNightTab = state.selectedTab == UiModeTab.NIGHT_RED
-    val isActive = if (isNightTab) state.isNightVisionActive else state.isOn
+    val isRgbTab = state.selectedTab == UiModeTab.SCREEN_RGB
+    val isActive = if (isRgbTab) state.isScreenRgbFullscreen else state.isOn
     val isPulsingLit = when (state.activeMode) {
-        is FlashMode.Strobe -> state.isTorchLit
+        is FlashMode.Strobe, is FlashMode.Morse -> state.isTorchLit || state.morseScreenLit
+        is FlashMode.MicSync -> state.micSyncSample.isBeat || state.micSyncSample.level > 0.35f
         else -> isActive
     }
-    val accent = if (isNightTab) NightVisionRed else MaterialTheme.colorScheme.primary
+    val heroIcon = when (state.selectedTab) {
+        UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
+        UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
+        else -> Icons.Filled.PowerSettingsNew
+    }
     val caption = when {
-        isNightTab && state.isNightVisionActive -> stringResource(R.string.power_hint_night_open)
+        isRgbTab && !state.isScreenRgbFullscreen -> stringResource(R.string.power_hint_screen_open)
         isActive -> stringResource(R.string.power_hint_off)
         else -> stringResource(R.string.power_hint_on)
     }
@@ -428,20 +547,20 @@ private fun HeroPowerSection(
     GlowingPowerButton(
         isOn = isActive,
         isPulsingLit = isPulsingLit,
-        accentColor = accent,
         enabled = enabled,
         hapticsEnabled = state.userPrefs.hapticsEnabled,
         onClick = onTogglePower,
-        icon = if (isNightTab) Icons.Filled.NightlightRound else Icons.Filled.PowerSettingsNew,
+        icon = heroIcon,
         contentDescription = stringResource(R.string.cd_power_button),
-        caption = caption
+        caption = caption,
+        size = 196.dp
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ControlsPanel(
     state: FlasherState,
+    hasMicPermission: Boolean,
     controlsEnabled: Boolean,
     showNotificationBanner: Boolean,
     onSelectTab: (UiModeTab) -> Unit,
@@ -450,40 +569,52 @@ private fun ControlsPanel(
     onSelectPreset: (Float) -> Unit,
     onDutyCycleChange: (Float) -> Unit,
     onTapTempo: () -> Unit,
-    onNightBrightnessChange: (Float) -> Unit,
+    onUpdateMorseConfig: ((MorseConfig) -> MorseConfig) -> Unit,
+    onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
+    onLaunchScreenRgb: () -> Unit,
     onLaunchNightVision: () -> Unit,
+    onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
+    onRequestMicPermission: () -> Unit,
+    onApplySavedPreset: (SavedPreset) -> Unit,
+    onDeleteSavedPreset: (String) -> Unit,
+    onOpenSavePresetDialog: () -> Unit,
     onAutoOffChange: (Long?) -> Unit,
     onRequestNotifications: () -> Unit
 ) {
-    val tabs = UiModeTab.entries
-
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        tabs.forEachIndexed { index, tab ->
+    // Scrollable mode chips cleanly support all 5 modes even on narrow 360dp displays.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        UiModeTab.entries.forEach { tab ->
             val label = when (tab) {
                 UiModeTab.STEADY -> stringResource(R.string.mode_steady)
                 UiModeTab.STROBE -> stringResource(R.string.mode_strobe)
-                UiModeTab.NIGHT_RED -> stringResource(R.string.mode_night_red)
+                UiModeTab.MORSE -> stringResource(R.string.mode_morse)
+                UiModeTab.SCREEN_RGB -> stringResource(R.string.mode_screen_rgb)
+                UiModeTab.MIC_SYNC -> stringResource(R.string.mode_mic_sync)
             }
             val icon = when (tab) {
                 UiModeTab.STEADY -> Icons.Filled.FlashlightOn
                 UiModeTab.STROBE -> Icons.Filled.Bolt
-                UiModeTab.NIGHT_RED -> Icons.Filled.NightlightRound
+                UiModeTab.MORSE -> Icons.Filled.Sos
+                UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
+                UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
             }
-            val selected = state.selectedTab == tab
-
-            SegmentedButton(
-                selected = selected,
+            FilterChip(
+                selected = state.selectedTab == tab,
                 enabled = controlsEnabled,
                 onClick = { onSelectTab(tab) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size),
-                icon = {
+                leadingIcon = {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                 },
-                label = { Text(label, maxLines = 1) },
+                label = { Text(label) },
                 modifier = Modifier.semantics { contentDescription = label }
             )
         }
@@ -506,13 +637,36 @@ private fun ControlsPanel(
             enabled = controlsEnabled
         )
 
-        UiModeTab.NIGHT_RED -> NightVisionControlCard(
+        UiModeTab.MORSE -> MorseControlCard(
             state = state,
-            onBrightnessChange = onNightBrightnessChange,
-            onLaunchNightVision = onLaunchNightVision,
+            onUpdateConfig = onUpdateMorseConfig,
+            enabled = controlsEnabled
+        )
+
+        UiModeTab.SCREEN_RGB -> ScreenRgbControlCard(
+            state = state,
+            onUpdateConfig = onUpdateScreenRgbConfig,
+            onLaunchFullscreen = onLaunchScreenRgb,
+            enabled = controlsEnabled
+        )
+
+        UiModeTab.MIC_SYNC -> MicSyncControlCard(
+            state = state,
+            hasMicPermission = hasMicPermission,
+            onRequestMicPermission = onRequestMicPermission,
+            onUpdateConfig = onUpdateMicSyncConfig,
+            onOpenScreenRgb = onLaunchScreenRgb,
             enabled = controlsEnabled
         )
     }
+
+    SavedPresetsBar(
+        presets = state.savedPresets,
+        enabled = controlsEnabled,
+        onApply = onApplySavedPreset,
+        onDelete = onDeleteSavedPreset,
+        onOpenSaveDialog = onOpenSavePresetDialog
+    )
 
     // Auto-Off Timer Bar
     Surface(
@@ -633,45 +787,11 @@ private fun MainScreenDarkPreview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             MainScreenContent(
                 state = FlasherState(
-                    activeMode = FlashMode.Strobe(frequencyHz = 4.0f),
-                    selectedTab = UiModeTab.STROBE,
-                    selectedStrobeHz = 4.0f,
-                    isTorchLit = true,
-                    autoOffDurationMs = 5 * 60_000L,
-                    autoOffRemainingMs = 4 * 60_000L + 12_000L
-                ),
-                showNotificationBanner = false,
-                onTogglePower = {},
-                onSelectTab = {},
-                onStrengthChange = {},
-                onFrequencyChange = {},
-                onSelectPreset = {},
-                onDutyCycleChange = {},
-                onTapTempo = {},
-                onNightBrightnessChange = {},
-                onLaunchNightVision = {},
-                onAutoOffChange = {},
-                onToggleLock = {},
-                onOpenSettings = {},
-                onRequestNotifications = {}
-            )
-        }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 820)
-@Composable
-private fun MainScreenLightPreview() {
-    AppTheme(themeMode = ThemeMode.LIGHT) {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            MainScreenContent(
-                state = FlasherState(
-                    activeMode = FlashMode.Steady(),
-                    selectedTab = UiModeTab.STEADY,
-                    maxStrengthLevel = 5,
-                    steadyStrengthLevel = 3,
+                    activeMode = FlashMode.Morse(),
+                    selectedTab = UiModeTab.MORSE,
                     isTorchLit = true
                 ),
+                hasMicPermission = true,
                 showNotificationBanner = false,
                 onTogglePower = {},
                 onSelectTab = {},
@@ -680,8 +800,15 @@ private fun MainScreenLightPreview() {
                 onSelectPreset = {},
                 onDutyCycleChange = {},
                 onTapTempo = {},
-                onNightBrightnessChange = {},
+                onUpdateMorseConfig = {},
+                onUpdateScreenRgbConfig = {},
+                onLaunchScreenRgb = {},
                 onLaunchNightVision = {},
+                onUpdateMicSyncConfig = {},
+                onRequestMicPermission = {},
+                onApplySavedPreset = {},
+                onDeleteSavedPreset = {},
+                onOpenSavePresetDialog = {},
                 onAutoOffChange = {},
                 onToggleLock = {},
                 onOpenSettings = {},

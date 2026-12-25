@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_torch"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_flash"
+        android:shortcutShortLabel="@string/shortcut_torch_short"
+        android:shortcutLongLabel="@string/shortcut_torch_long">
+        <intent
+            android:action="com.its7ire.flasher.shortcut.TORCH"
+            android:targetPackage="com.its7ire.flasher"
+            android:targetClass="com.its7ire.flasher.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_sos"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_flash"
+        android:shortcutShortLabel="@string/shortcut_sos_short"
+        android:shortcutLongLabel="@string/shortcut_sos_long">
+        <intent
+            android:action="com.its7ire.flasher.shortcut.SOS"
+            android:targetPackage="com.its7ire.flasher"
+            android:targetClass="com.its7ire.flasher.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_rgb"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_flash"
+        android:shortcutShortLabel="@string/shortcut_rgb_short"
+        android:shortcutLongLabel="@string/shortcut_rgb_long">
+        <intent
+            android:action="com.its7ire.flasher.shortcut.RGB"
+            android:targetPackage="com.its7ire.flasher"
+            android:targetClass="com.its7ire.flasher.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_mic_sync"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_flash"
+        android:shortcutShortLabel="@string/shortcut_mic_short"
+        android:shortcutLongLabel="@string/shortcut_mic_long">
+        <intent
+            android:action="com.its7ire.flasher.shortcut.MIC_SYNC"
+            android:targetPackage="com.its7ire.flasher"
+            android:targetClass="com.its7ire.flasher.MainActivity" />
+    </shortcut>
+</shortcuts>

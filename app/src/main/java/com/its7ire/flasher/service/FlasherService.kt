@@ -19,6 +19,7 @@ import androidx.core.app.ServiceCompat
 import com.its7ire.flasher.FlasherApp
 import com.its7ire.flasher.MainActivity
 import com.its7ire.flasher.R
+import com.its7ire.flasher.data.audio.MicSyncEngine
 import com.its7ire.flasher.data.torch.PatternEngine
 import com.its7ire.flasher.data.torch.TorchController
 import com.its7ire.flasher.domain.FlashMode
@@ -26,6 +27,7 @@ import com.its7ire.flasher.domain.FlasherContract
 import com.its7ire.flasher.domain.FlasherContract.readAutoOffMs
 import com.its7ire.flasher.domain.FlasherContract.readFlashMode
 import com.its7ire.flasher.domain.FlasherStateRepository
+import com.its7ire.flasher.domain.OutputTarget
 import com.its7ire.flasher.domain.TorchHardwareState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,10 +41,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Reliable foreground service executing steady torch and timed patterns (strobe, future SOS/Morse).
+ * Reliable foreground service executing steady torch, strobe, Morse, and Mic Sync modes.
  *
- * Uses `specialUse` foreground service type (Option A — no CAMERA runtime permission required)
- * and `START_NOT_STICKY` so system restarts with null intents never trigger spurious FGS errors.
+ * Uses `specialUse` by default (Option A — no CAMERA runtime permission required) and
+ * dynamically switches to `microphone` ONLY when Mic Sync is active and `RECORD_AUDIO` is granted.
  */
 class FlasherService : Service() {
 
@@ -50,6 +52,7 @@ class FlasherService : Service() {
     private lateinit var stateRepository: FlasherStateRepository
     private lateinit var torchController: TorchController
     private lateinit var patternEngine: PatternEngine
+    private lateinit var micSyncEngine: MicSyncEngine
     private lateinit var notificationManager: NotificationManager
     private var powerManager: PowerManager? = null
 
@@ -95,6 +98,7 @@ class FlasherService : Service() {
         stateRepository = app.stateRepository
         torchController = app.torchController
         patternEngine = PatternEngine(torchController)
+        micSyncEngine = MicSyncEngine(this, torchController)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
         ensureNotificationChannel()
@@ -122,6 +126,12 @@ class FlasherService : Service() {
                 val autoOffMs = intent.readAutoOffMs()
                     ?: stateRepository.state.value.autoOffDurationMs
 
+                if (requestedMode is FlashMode.MicSync && !micSyncEngine.hasRecordAudioPermission()) {
+                    stateRepository.setError(getString(R.string.error_mic_permission_required))
+                    shutdownCleanly()
+                    return START_NOT_STICKY
+                }
+
                 if (!ensureForeground(requestedMode)) {
                     stateRepository.setError(getString(R.string.error_fgs_start_failed))
                     shutdownCleanly()
@@ -140,8 +150,7 @@ class FlasherService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // Keep active lighting alive with the notification Stop control; stop cleanly if idle.
-        if (currentMode is FlashMode.Off) {
+        if (currentMode is FlashMode.Off || currentMode is FlashMode.MicSync) {
             shutdownCleanly()
         }
         super.onTaskRemoved(rootIntent)
@@ -153,7 +162,6 @@ class FlasherService : Service() {
         releaseWakeLock()
         serviceScope.cancel()
 
-        // Non-cancellable cleanup under TorchController Mutex guarantees OFF always wins.
         app.applicationScope.launch {
             torchController.setTorch(false)
         }
@@ -179,13 +187,37 @@ class FlasherService : Service() {
 
         patternJob?.cancel()
         patternJob = serviceScope.launch {
-            val result = patternEngine.runMode(mode)
-            if (result.isFailure) {
-                val errorMessage = resolveHardwareErrorMessage(
-                    torchController.hardwareState.value,
-                    result.exceptionOrNull()?.localizedMessage
+            val result = when (mode) {
+                is FlashMode.Morse -> patternEngine.runMorse(
+                    mode = mode,
+                    onStep = { step, screenLit ->
+                        stateRepository.setMorseProgress(step, screenLit)
+                    }
                 )
+                is FlashMode.MicSync -> micSyncEngine.run(
+                    config = mode.config,
+                    onSample = { sample -> stateRepository.setMicSyncSample(sample) },
+                    onMicInterrupted = {
+                        stateRepository.setError(getString(R.string.error_mic_in_use))
+                        shutdownCleanly()
+                    }
+                )
+                else -> patternEngine.runMode(mode)
+            }
+
+            if (result.isFailure) {
+                val errorMessage = when (mode) {
+                    is FlashMode.MicSync -> result.exceptionOrNull()?.localizedMessage
+                        ?: getString(R.string.error_mic_in_use)
+                    else -> resolveHardwareErrorMessage(
+                        torchController.hardwareState.value,
+                        result.exceptionOrNull()?.localizedMessage
+                    )
+                }
                 stateRepository.setError(errorMessage)
+                shutdownCleanly()
+            } else if (mode is FlashMode.Morse && !mode.config.loop) {
+                // One-shot Morse message finished cleanly.
                 shutdownCleanly()
             }
         }
@@ -213,10 +245,12 @@ class FlasherService : Service() {
 
     private fun ensureForeground(mode: FlashMode): Boolean {
         val notification = buildNotification(mode)
-        val fgsType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-        } else {
-            0
+        val fgsType = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mode is FlashMode.MicSync ->
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            else -> 0
         }
 
         return try {
@@ -271,6 +305,8 @@ class FlasherService : Service() {
 
         val title = when (mode) {
             is FlashMode.Strobe -> getString(R.string.notification_title_strobe, mode.safeFrequencyHz)
+            is FlashMode.Morse -> getString(R.string.notification_title_morse, mode.config.message.take(24))
+            is FlashMode.MicSync -> getString(R.string.notification_title_mic_sync)
             is FlashMode.Steady, FlashMode.Off -> getString(R.string.notification_title_steady)
         }
 
@@ -298,7 +334,10 @@ class FlasherService : Service() {
     }
 
     private fun updateWakeLock(mode: FlashMode) {
-        if (mode is FlashMode.Strobe) {
+        val needsWakeLock = mode is FlashMode.Strobe ||
+            mode is FlashMode.Morse ||
+            mode is FlashMode.MicSync
+        if (needsWakeLock) {
             val existing = wakeLock ?: powerManager?.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
                 FlasherContract.WAKE_LOCK_TAG
@@ -345,7 +384,16 @@ class FlasherService : Service() {
     private fun observeHardwareState() {
         hardwareObserverJob = serviceScope.launch {
             torchController.hardwareState.collectLatest { hwState ->
-                if (currentMode is FlashMode.Off) return@collectLatest
+                val mode = currentMode
+                if (mode is FlashMode.Off) return@collectLatest
+                // Screen-only Morse or Screen-only Mic Sync can keep running without rear torch.
+                val torchRequired = when (mode) {
+                    is FlashMode.Morse -> mode.config.target != OutputTarget.SCREEN
+                    is FlashMode.MicSync -> mode.config.target == OutputTarget.TORCH
+                    else -> true
+                }
+                if (!torchRequired) return@collectLatest
+
                 when (hwState) {
                     TorchHardwareState.InUseByOtherApp -> {
                         stateRepository.setError(getString(R.string.error_torch_in_use))
@@ -391,7 +439,7 @@ class FlasherService : Service() {
         try {
             pm.removeThermalStatusListener(listener)
         } catch (_: Exception) {
-            // Safe cleanup if already detached.
+            // Safe cleanup.
         } finally {
             thermalListener = null
         }
