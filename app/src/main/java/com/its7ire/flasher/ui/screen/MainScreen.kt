@@ -7,6 +7,9 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -60,9 +63,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.its7ire.flasher.R
 import com.its7ire.flasher.domain.FlashMode
@@ -146,6 +152,18 @@ fun MainScreen(
         }
     )
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        notificationsGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        micGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     LaunchedEffect(state.lastError) {
         val error = state.lastError ?: return@LaunchedEffect
         onShowMessage(error)
@@ -183,12 +201,14 @@ fun MainScreen(
         },
         onSelectTab = viewModel::selectTab,
         onStrengthChange = viewModel::setSteadyStrengthLevel,
-        onFrequencyChange = { hz -> viewModel.setStrobeFrequency(hz, activateIfOff = false) },
+        onFrequencyPreviewChange = viewModel::previewStrobeFrequency,
+        onFrequencyCommit = viewModel::commitStrobeFrequency,
         onSelectPreset = { hz ->
             requestNotificationsIfNeeded()
             viewModel.setStrobeFrequency(hz, activateIfOff = true)
         },
-        onDutyCycleChange = viewModel::setStrobeDutyCycle,
+        onDutyPreviewChange = viewModel::previewStrobeDutyCycle,
+        onDutyCommit = viewModel::commitStrobeFrequency,
         onTapTempo = { viewModel.recordTapTempo(SystemClock.elapsedRealtime()) },
         onUpdateMorseConfig = viewModel::updateMorseConfig,
         onUpdateScreenRgbConfig = viewModel::updateScreenRgbConfig,
@@ -299,9 +319,11 @@ internal fun MainScreenContent(
     onTogglePower: () -> Unit,
     onSelectTab: (UiModeTab) -> Unit,
     onStrengthChange: (Int) -> Unit,
-    onFrequencyChange: (Float) -> Unit,
+    onFrequencyPreviewChange: (Float) -> Unit,
+    onFrequencyCommit: () -> Unit,
     onSelectPreset: (Float) -> Unit,
-    onDutyCycleChange: (Float) -> Unit,
+    onDutyPreviewChange: (Float) -> Unit,
+    onDutyCommit: () -> Unit,
     onTapTempo: () -> Unit,
     onUpdateMorseConfig: ((MorseConfig) -> MorseConfig) -> Unit,
     onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
@@ -383,9 +405,11 @@ internal fun MainScreenContent(
                             showNotificationBanner = showNotificationBanner,
                             onSelectTab = onSelectTab,
                             onStrengthChange = onStrengthChange,
-                            onFrequencyChange = onFrequencyChange,
+                            onFrequencyPreviewChange = onFrequencyPreviewChange,
+                            onFrequencyCommit = onFrequencyCommit,
                             onSelectPreset = onSelectPreset,
-                            onDutyCycleChange = onDutyCycleChange,
+                            onDutyPreviewChange = onDutyPreviewChange,
+                            onDutyCommit = onDutyCommit,
                             onTapTempo = onTapTempo,
                             onUpdateMorseConfig = onUpdateMorseConfig,
                             onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
@@ -427,9 +451,11 @@ internal fun MainScreenContent(
                         showNotificationBanner = showNotificationBanner,
                         onSelectTab = onSelectTab,
                         onStrengthChange = onStrengthChange,
-                        onFrequencyChange = onFrequencyChange,
+                        onFrequencyPreviewChange = onFrequencyPreviewChange,
+                        onFrequencyCommit = onFrequencyCommit,
                         onSelectPreset = onSelectPreset,
-                        onDutyCycleChange = onDutyCycleChange,
+                        onDutyPreviewChange = onDutyPreviewChange,
+                        onDutyCommit = onDutyCommit,
                         onTapTempo = onTapTempo,
                         onUpdateMorseConfig = onUpdateMorseConfig,
                         onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
@@ -502,18 +528,25 @@ private fun TopStatusBar(
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
 
         Surface(
             shape = RoundedCornerShape(50),
-            color = pillColor
+            color = pillColor,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(horizontal = 8.dp)
         ) {
             Text(
                 text = statusText,
                 style = NumericTextStyle,
                 color = pillTextColor,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
             )
         }
 
@@ -549,20 +582,21 @@ private fun HeroPowerSection(
     onTogglePower: () -> Unit
 ) {
     val isRgbTab = state.selectedTab == UiModeTab.SCREEN_RGB
-    val isActive = if (isRgbTab) state.isScreenRgbFullscreen else state.isOn
+    val isActive = state.isOn || state.isScreenRgbFullscreen
     val isPulsingLit = when (state.activeMode) {
         is FlashMode.Strobe, is FlashMode.Morse, is FlashMode.Custom -> state.isTorchLit || state.morseScreenLit
         is FlashMode.MicSync -> state.micSyncSample.isBeat || state.micSyncSample.level > 0.35f
         else -> isActive
     }
-    val heroIcon = when (state.selectedTab) {
-        UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
-        UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
+    val heroIcon = when {
+        state.isOn -> Icons.Filled.PowerSettingsNew
+        state.selectedTab == UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
+        state.selectedTab == UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
         else -> Icons.Filled.PowerSettingsNew
     }
     val caption = when {
-        isRgbTab && !state.isScreenRgbFullscreen -> stringResource(R.string.power_hint_screen_open)
         isActive -> stringResource(R.string.power_hint_off)
+        isRgbTab -> stringResource(R.string.power_hint_screen_open)
         else -> stringResource(R.string.power_hint_on)
     }
 
@@ -587,9 +621,11 @@ private fun ControlsPanel(
     showNotificationBanner: Boolean,
     onSelectTab: (UiModeTab) -> Unit,
     onStrengthChange: (Int) -> Unit,
-    onFrequencyChange: (Float) -> Unit,
+    onFrequencyPreviewChange: (Float) -> Unit,
+    onFrequencyCommit: () -> Unit,
     onSelectPreset: (Float) -> Unit,
-    onDutyCycleChange: (Float) -> Unit,
+    onDutyPreviewChange: (Float) -> Unit,
+    onDutyCommit: () -> Unit,
     onTapTempo: () -> Unit,
     onUpdateMorseConfig: ((MorseConfig) -> MorseConfig) -> Unit,
     onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
@@ -607,14 +643,18 @@ private fun ControlsPanel(
     onAutoOffChange: (Long?) -> Unit,
     onRequestNotifications: () -> Unit
 ) {
-    // Scrollable mode chips cleanly support all 5 modes even on narrow 360dp displays.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+    // Auto-scrolling mode strip keeps active tab visible after shortcuts/presets.
+    val tabListState = rememberLazyListState()
+    LaunchedEffect(state.selectedTab) {
+        tabListState.animateScrollToItem(state.selectedTab.ordinal)
+    }
+
+    LazyRow(
+        state = tabListState,
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        UiModeTab.entries.forEach { tab ->
+        items(UiModeTab.entries) { tab ->
             val label = when (tab) {
                 UiModeTab.STEADY -> stringResource(R.string.mode_steady)
                 UiModeTab.STROBE -> stringResource(R.string.mode_strobe)
@@ -658,9 +698,11 @@ private fun ControlsPanel(
 
         UiModeTab.STROBE -> StrobeControlCard(
             state = state,
-            onFrequencyChange = onFrequencyChange,
+            onFrequencyPreviewChange = onFrequencyPreviewChange,
+            onFrequencyCommit = onFrequencyCommit,
             onSelectPreset = onSelectPreset,
-            onDutyCycleChange = onDutyCycleChange,
+            onDutyPreviewChange = onDutyPreviewChange,
+            onDutyCommit = onDutyCommit,
             onTapTempo = onTapTempo,
             enabled = controlsEnabled
         )
@@ -833,9 +875,11 @@ private fun MainScreenDarkPreview() {
                 onTogglePower = {},
                 onSelectTab = {},
                 onStrengthChange = {},
-                onFrequencyChange = {},
+                onFrequencyPreviewChange = {},
+                onFrequencyCommit = {},
                 onSelectPreset = {},
-                onDutyCycleChange = {},
+                onDutyPreviewChange = {},
+                onDutyCommit = {},
                 onTapTempo = {},
                 onUpdateMorseConfig = {},
                 onUpdateScreenRgbConfig = {},

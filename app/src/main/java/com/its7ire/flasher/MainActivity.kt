@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.its7ire.flasher.data.sensor.ShakeTriggerController
@@ -30,6 +28,7 @@ import com.its7ire.flasher.domain.OutputTarget
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.ui.screen.MainScreen
 import com.its7ire.flasher.ui.screen.NightVisionOverlay
+import com.its7ire.flasher.ui.screen.ScreenMorseOverlay
 import com.its7ire.flasher.ui.screen.ScreenRgbOverlay
 import com.its7ire.flasher.ui.theme.AppTheme
 import com.its7ire.flasher.ui.viewmodel.FlashViewModel
@@ -115,14 +114,13 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (state.activeMode is FlashMode.Morse &&
-                        (state.activeMode as FlashMode.Morse).config.target != OutputTarget.TORCH &&
-                        state.morseScreenLit
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color((state.activeMode as FlashMode.Morse).config.screenColorArgb))
+                    val activeMorse = state.activeMode as? FlashMode.Morse
+                    if (activeMorse != null && activeMorse.config.target != OutputTarget.TORCH) {
+                        ScreenMorseOverlay(
+                            colorArgb = activeMorse.config.screenColorArgb,
+                            isLit = state.morseScreenLit,
+                            activeStep = state.morseActiveStep,
+                            onStop = { viewModel.togglePower() }
                         )
                     }
 
@@ -130,9 +128,11 @@ class MainActivity : ComponentActivity() {
                         ScreenRgbOverlay(
                             config = state.screenRgbConfig,
                             autoOffRemainingMs = state.autoOffRemainingMs,
+                            isControlLocked = state.isControlLocked,
                             isMicSyncActive = state.activeMode is FlashMode.MicSync,
                             micPalette = state.micSyncConfig.palette,
                             micSample = state.micSyncSample,
+                            onUnlock = { viewModel.setControlLocked(false) },
                             onBrightnessChange = { b ->
                                 viewModel.updateScreenRgbConfig { it.copy(brightness = b) }
                             },
@@ -144,6 +144,8 @@ class MainActivity : ComponentActivity() {
                         NightVisionOverlay(
                             brightness = state.nightVisionBrightness,
                             autoOffRemainingMs = state.autoOffRemainingMs,
+                            isControlLocked = state.isControlLocked,
+                            onUnlock = { viewModel.setControlLocked(false) },
                             onBrightnessChange = viewModel::setNightVisionBrightness,
                             onDismiss = { viewModel.setNightVisionActive(false) }
                         )
@@ -172,6 +174,7 @@ class MainActivity : ComponentActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (::viewModel.isInitialized &&
             viewModel.uiState.value.userPrefs.volumeToggleEnabled &&
+            !viewModel.uiState.value.isControlLocked &&
             (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
         ) {
             viewModel.togglePower()

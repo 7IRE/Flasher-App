@@ -49,10 +49,14 @@ class FlashViewModel(
             FlasherContract.SHORTCUT_TORCH -> {
                 stateRepository.setSelectedTab(UiModeTab.STEADY)
                 val current = uiState.value
-                val mode = FlashMode.Steady(
-                    strengthLevel = current.steadyStrengthLevel.takeIf { current.supportsTorchStrength }
-                )
-                dispatchMode(mode)
+                if (current.isOn && current.activeMode is FlashMode.Steady) {
+                    flasherController.stop()
+                } else {
+                    val mode = FlashMode.Steady(
+                        strengthLevel = current.steadyStrengthLevel.takeIf { current.supportsTorchStrength }
+                    )
+                    dispatchMode(mode)
+                }
             }
             FlasherContract.SHORTCUT_SOS -> {
                 stateRepository.setSelectedTab(UiModeTab.MORSE)
@@ -79,7 +83,14 @@ class FlashViewModel(
         if (current.isControlLocked) return
 
         if (current.selectedTab == UiModeTab.SCREEN_RGB) {
-            setScreenRgbFullscreen(!current.isScreenRgbFullscreen)
+            if (current.isScreenRgbFullscreen) {
+                setScreenRgbFullscreen(false)
+            } else if (current.isOn) {
+                // Don't leave user thinking the hero button is OFF when another mode is running.
+                flasherController.stop()
+            } else {
+                setScreenRgbFullscreen(true)
+            }
             return
         }
 
@@ -165,6 +176,24 @@ class FlashViewModel(
         }
     }
 
+    fun previewStrobeFrequency(frequencyHz: Float) {
+        if (uiState.value.isControlLocked) return
+        stateRepository.setSelectedStrobeHz(frequencyHz)
+    }
+
+    fun commitStrobeFrequency() {
+        if (uiState.value.isControlLocked) return
+        val current = uiState.value
+        if (current.isServiceRunning && current.activeMode is FlashMode.Strobe) {
+            startOrUpdateWithSafetyCheck(
+                FlashMode.Strobe(
+                    frequencyHz = current.selectedStrobeHz,
+                    dutyCycle = current.selectedStrobeDuty
+                )
+            )
+        }
+    }
+
     fun setStrobeFrequency(frequencyHz: Float, activateIfOff: Boolean = false) {
         if (uiState.value.isControlLocked) return
         val clamped = frequencyHz.coerceIn(
@@ -183,6 +212,11 @@ class FlashViewModel(
             stateRepository.setSelectedTab(UiModeTab.STROBE)
             startOrUpdateWithSafetyCheck(mode)
         }
+    }
+
+    fun previewStrobeDutyCycle(dutyCycle: Float) {
+        if (uiState.value.isControlLocked) return
+        stateRepository.setSelectedStrobeDuty(dutyCycle)
     }
 
     fun setStrobeDutyCycle(dutyCycle: Float) {
@@ -219,7 +253,10 @@ class FlashViewModel(
     // --- Morse Code ---
     fun updateMorseConfig(transform: (MorseConfig) -> MorseConfig) {
         if (uiState.value.isControlLocked) return
-        stateRepository.updateMorseConfig(transform)
+        stateRepository.updateMorseConfig { existing ->
+            val updated = transform(existing)
+            if (!uiState.value.hasFlashUnit) updated.copy(target = OutputTarget.SCREEN) else updated
+        }
         val current = uiState.value
         if (current.isServiceRunning && current.activeMode is FlashMode.Morse) {
             val preview = MorseEncoder.encodeToPreview(current.morseConfig.message)
@@ -324,26 +361,39 @@ class FlashViewModel(
                 name = trimmed,
                 kind = PresetKind.MORSE,
                 morseMessage = current.morseConfig.message,
-                morseWpm = current.morseConfig.wpm
+                morseWpm = current.morseConfig.wpm,
+                morseTarget = current.morseConfig.target
             )
             UiModeTab.SCREEN_RGB -> SavedPreset(
                 id = UUID.randomUUID().toString(),
                 name = trimmed,
                 kind = PresetKind.SCREEN_RGB,
                 rgbEffect = current.screenRgbConfig.effect,
+                rgbUseKelvin = current.screenRgbConfig.useKelvin,
                 rgbColorArgb = current.screenRgbConfig.primaryColorArgb,
                 rgbSecondaryColorArgb = current.screenRgbConfig.secondaryColorArgb,
-                rgbKelvin = current.screenRgbConfig.kelvin
+                rgbKelvin = current.screenRgbConfig.kelvin,
+                rgbTint = current.screenRgbConfig.tint,
+                rgbSplitPosition = current.screenRgbConfig.splitPosition,
+                rgbSplitVertical = current.screenRgbConfig.splitVertical,
+                rgbBrightness = current.screenRgbConfig.brightness
             )
             UiModeTab.MIC_SYNC -> SavedPreset(
                 id = UUID.randomUUID().toString(),
                 name = trimmed,
-                kind = PresetKind.MIC_SYNC
+                kind = PresetKind.MIC_SYNC,
+                micTarget = current.micSyncConfig.target,
+                micSensitivity = current.micSyncConfig.sensitivity,
+                micThreshold = current.micSyncConfig.threshold,
+                micSmoothing = current.micSyncConfig.smoothing,
+                micPalette = current.micSyncConfig.palette
             )
             UiModeTab.SEQUENCE -> SavedPreset(
                 id = UUID.randomUUID().toString(),
                 name = trimmed,
-                kind = PresetKind.STEADY
+                kind = PresetKind.SEQUENCE,
+                customSteps = current.customSteps,
+                customLoop = current.customLoop
             )
         }
         stateRepository.setSavedPresets(presetRepository.save(preset))
@@ -366,9 +416,11 @@ class FlashViewModel(
             }
             PresetKind.MORSE -> {
                 stateRepository.setSelectedTab(UiModeTab.MORSE)
+                val safeTarget = if (!uiState.value.hasFlashUnit) OutputTarget.SCREEN else preset.morseTarget
                 val updated = uiState.value.morseConfig.copy(
                     message = preset.morseMessage,
-                    wpm = preset.morseWpm
+                    wpm = preset.morseWpm,
+                    target = safeTarget
                 )
                 stateRepository.updateMorseConfig { updated }
                 dispatchMode(FlashMode.Morse(updated))
@@ -378,15 +430,37 @@ class FlashViewModel(
                 stateRepository.updateScreenRgbConfig {
                     it.copy(
                         effect = preset.rgbEffect,
+                        useKelvin = preset.rgbUseKelvin,
                         primaryColorArgb = preset.rgbColorArgb,
                         secondaryColorArgb = preset.rgbSecondaryColorArgb,
-                        kelvin = preset.rgbKelvin
+                        kelvin = preset.rgbKelvin,
+                        tint = preset.rgbTint,
+                        splitPosition = preset.rgbSplitPosition,
+                        splitVertical = preset.rgbSplitVertical,
+                        brightness = preset.rgbBrightness
                     )
                 }
                 stateRepository.setScreenRgbFullscreen(true)
             }
             PresetKind.MIC_SYNC -> {
                 stateRepository.setSelectedTab(UiModeTab.MIC_SYNC)
+                val safeTarget = if (!uiState.value.hasFlashUnit) OutputTarget.SCREEN else preset.micTarget
+                stateRepository.updateMicSyncConfig {
+                    it.copy(
+                        target = safeTarget,
+                        sensitivity = preset.micSensitivity,
+                        threshold = preset.micThreshold,
+                        smoothing = preset.micSmoothing,
+                        palette = preset.micPalette
+                    )
+                }
+            }
+            PresetKind.SEQUENCE -> {
+                stateRepository.setSelectedTab(UiModeTab.SEQUENCE)
+                val steps = preset.customSteps.ifEmpty { CustomPattern.defaultSteps }
+                stateRepository.setCustomSteps(steps)
+                stateRepository.setCustomLoop(preset.customLoop)
+                dispatchMode(FlashMode.Custom(steps = steps, loop = preset.customLoop))
             }
         }
     }

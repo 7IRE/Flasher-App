@@ -32,4 +32,16 @@ class ColorUtilsTest {
         assertEquals(0, ColorUtils.green(blue))
         assertEquals(255, ColorUtils.blue(blue))
     }
+
+    @Test
+    fun argbToHsv_roundTripsPrimaryAndCustomColors() {
+        val cases = listOf(0f, 35f, 120f, 210f, 300f)
+        for (expectedHue in cases) {
+            val argb = ColorUtils.hsvToArgb(expectedHue, 0.8f, 1.0f)
+            val (h, s, v) = ColorUtils.argbToHsv(argb)
+            assertEquals(expectedHue, h, 1.0f)
+            assertEquals(0.8f, s, 0.02f)
+            assertEquals(1.0f, v, 0.02f)
+        }
+    }
 }

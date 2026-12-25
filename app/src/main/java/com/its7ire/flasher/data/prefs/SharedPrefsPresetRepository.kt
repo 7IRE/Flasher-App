@@ -2,6 +2,9 @@ package com.its7ire.flasher.data.prefs
 
 import android.content.Context
 import androidx.core.content.edit
+import com.its7ire.flasher.domain.CustomPattern
+import com.its7ire.flasher.domain.MicSyncPalette
+import com.its7ire.flasher.domain.OutputTarget
 import com.its7ire.flasher.domain.PresetKind
 import com.its7ire.flasher.domain.PresetRepository
 import com.its7ire.flasher.domain.SavedPreset
@@ -28,6 +31,25 @@ class SharedPrefsPresetRepository(context: Context) : PresetRepository {
                         .getOrDefault(PresetKind.STROBE)
                     val effect = runCatching { ScreenRgbEffect.valueOf(obj.optString("rgbEffect", "SOLID")) }
                         .getOrDefault(ScreenRgbEffect.SOLID)
+                    val morseTarget = runCatching {
+                        OutputTarget.valueOf(obj.optString("morseTarget", OutputTarget.TORCH.name))
+                    }.getOrDefault(OutputTarget.TORCH)
+                    val micTarget = runCatching {
+                        OutputTarget.valueOf(obj.optString("micTarget", OutputTarget.BOTH.name))
+                    }.getOrDefault(OutputTarget.BOTH)
+                    val micPalette = runCatching {
+                        MicSyncPalette.valueOf(obj.optString("micPalette", MicSyncPalette.NEON.name))
+                    }.getOrDefault(MicSyncPalette.NEON)
+
+                    // Infer useKelvin=true for legacy saved "Warm 3200K" default preset if field absent.
+                    val hasUseKelvin = obj.has("rgbUseKelvin")
+                    val kelvin = obj.optDouble("rgbKelvin", 4500.0).toFloat()
+                    val useKelvin = if (hasUseKelvin) {
+                        obj.optBoolean("rgbUseKelvin", false)
+                    } else {
+                        obj.getString("id") == "preset_warm_fill"
+                    }
+
                     add(
                         SavedPreset(
                             id = obj.getString("id"),
@@ -37,10 +59,23 @@ class SharedPrefsPresetRepository(context: Context) : PresetRepository {
                             strobeDuty = obj.optDouble("strobeDuty", 0.5).toFloat(),
                             morseMessage = obj.optString("morseMessage", "SOS"),
                             morseWpm = obj.optInt("morseWpm", 10),
+                            morseTarget = morseTarget,
                             rgbEffect = effect,
+                            rgbUseKelvin = useKelvin,
                             rgbColorArgb = obj.optInt("rgbColorArgb", 0xFF4DA3FF.toInt()),
                             rgbSecondaryColorArgb = obj.optInt("rgbSecondaryColorArgb", 0xFFFF6B6B.toInt()),
-                            rgbKelvin = obj.optDouble("rgbKelvin", 4500.0).toFloat()
+                            rgbKelvin = kelvin,
+                            rgbTint = obj.optDouble("rgbTint", 0.0).toFloat(),
+                            rgbSplitPosition = obj.optDouble("rgbSplitPosition", 0.5).toFloat(),
+                            rgbSplitVertical = obj.optBoolean("rgbSplitVertical", false),
+                            rgbBrightness = obj.optDouble("rgbBrightness", 1.0).toFloat(),
+                            micTarget = micTarget,
+                            micSensitivity = obj.optDouble("micSensitivity", 0.6).toFloat(),
+                            micThreshold = obj.optDouble("micThreshold", 0.25).toFloat(),
+                            micSmoothing = obj.optDouble("micSmoothing", 0.35).toFloat(),
+                            micPalette = micPalette,
+                            customSteps = CustomPattern.decode(obj.optString("customSteps", "")),
+                            customLoop = obj.optBoolean("customLoop", true)
                         )
                     )
                 }
@@ -74,10 +109,23 @@ class SharedPrefsPresetRepository(context: Context) : PresetRepository {
                     put("strobeDuty", p.strobeDuty.toDouble())
                     put("morseMessage", p.morseMessage)
                     put("morseWpm", p.morseWpm)
+                    put("morseTarget", p.morseTarget.name)
                     put("rgbEffect", p.rgbEffect.name)
+                    put("rgbUseKelvin", p.rgbUseKelvin)
                     put("rgbColorArgb", p.rgbColorArgb)
                     put("rgbSecondaryColorArgb", p.rgbSecondaryColorArgb)
                     put("rgbKelvin", p.rgbKelvin.toDouble())
+                    put("rgbTint", p.rgbTint.toDouble())
+                    put("rgbSplitPosition", p.rgbSplitPosition.toDouble())
+                    put("rgbSplitVertical", p.rgbSplitVertical)
+                    put("rgbBrightness", p.rgbBrightness.toDouble())
+                    put("micTarget", p.micTarget.name)
+                    put("micSensitivity", p.micSensitivity.toDouble())
+                    put("micThreshold", p.micThreshold.toDouble())
+                    put("micSmoothing", p.micSmoothing.toDouble())
+                    put("micPalette", p.micPalette.name)
+                    put("customSteps", CustomPattern.encode(p.customSteps))
+                    put("customLoop", p.customLoop)
                 }
             )
         }
@@ -103,6 +151,7 @@ class SharedPrefsPresetRepository(context: Context) : PresetRepository {
             name = "Warm 3200K",
             kind = PresetKind.SCREEN_RGB,
             rgbEffect = ScreenRgbEffect.SOLID,
+            rgbUseKelvin = true,
             rgbKelvin = 3_200f
         )
     )

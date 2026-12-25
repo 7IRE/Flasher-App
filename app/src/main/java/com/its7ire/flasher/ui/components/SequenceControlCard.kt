@@ -17,6 +17,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -112,12 +113,12 @@ fun SequenceControlCard(
                                 IconButton(
                                     onClick = { onRemoveStep(index) },
                                     enabled = enabled,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(32.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,
                                         contentDescription = stringResource(R.string.cd_remove_step, index + 1),
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -130,7 +131,7 @@ fun SequenceControlCard(
 
             val roundedMs = ((draftDurationMs / 50f).roundToLong() * 50L).coerceIn(
                 CustomPattern.MIN_STEP_DURATION_MS,
-                2_000L
+                CustomPattern.MAX_STEP_DURATION_MS
             )
             Text(
                 text = stringResource(R.string.sequence_duration_label, roundedMs),
@@ -140,9 +141,24 @@ fun SequenceControlCard(
             Slider(
                 value = draftDurationMs,
                 onValueChange = { draftDurationMs = it },
-                valueRange = CustomPattern.MIN_STEP_DURATION_MS.toFloat()..2_000f,
+                valueRange = CustomPattern.MIN_STEP_DURATION_MS.toFloat()..CustomPattern.MAX_STEP_DURATION_MS.toFloat(),
                 enabled = enabled && canAddMore
             )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(100L, 250L, 500L, 1_000L, 3_000L, 5_000L).forEach { quickMs ->
+                    val label = if (quickMs >= 1_000L) "${quickMs / 1_000L}s" else "${quickMs}ms"
+                    FilterChip(
+                        selected = roundedMs == quickMs,
+                        enabled = enabled && canAddMore,
+                        onClick = { draftDurationMs = quickMs.toFloat() },
+                        label = { Text(label) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

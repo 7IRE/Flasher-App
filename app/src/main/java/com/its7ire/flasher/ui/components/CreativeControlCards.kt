@@ -263,9 +263,11 @@ fun ScreenRgbControlCard(
     modifier: Modifier = Modifier
 ) {
     val config = state.screenRgbConfig
-    var primaryHue by remember { mutableFloatStateOf(210f) }
-    var primarySat by remember { mutableFloatStateOf(0.85f) }
-    var secondaryHue by remember { mutableFloatStateOf(0f) }
+    val primaryHsv = remember(config.primaryColorArgb) { ColorUtils.argbToHsv(config.primaryColorArgb) }
+    val secondaryHsv = remember(config.secondaryColorArgb) { ColorUtils.argbToHsv(config.secondaryColorArgb) }
+    val primaryHue = primaryHsv.first
+    val primarySat = primaryHsv.second
+    val secondaryHue = secondaryHsv.first
 
     val previewColor = if (config.useKelvin) {
         Color(ColorUtils.kelvinToArgb(config.kelvin, config.tint))
@@ -296,6 +298,32 @@ fun ScreenRgbControlCard(
                         .clip(CircleShape)
                         .background(previewColor)
                 )
+            }
+
+            if (config.effect == ScreenRgbEffect.SIREN) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.rgb_siren_warning_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -373,9 +401,8 @@ fun ScreenRgbControlCard(
                     Slider(
                         value = primaryHue,
                         onValueChange = { h ->
-                            primaryHue = h
                             onUpdateConfig {
-                                it.copy(primaryColorArgb = ColorUtils.hsvToArgb(h, primarySat, 1f))
+                                it.copy(primaryColorArgb = ColorUtils.hsvToArgb(h, primarySat.coerceAtLeast(0.05f), 1f))
                             }
                         },
                         valueRange = 0f..360f,
@@ -389,7 +416,6 @@ fun ScreenRgbControlCard(
                     Slider(
                         value = primarySat,
                         onValueChange = { s ->
-                            primarySat = s
                             onUpdateConfig {
                                 it.copy(primaryColorArgb = ColorUtils.hsvToArgb(primaryHue, s, 1f))
                             }
@@ -409,7 +435,6 @@ fun ScreenRgbControlCard(
                 Slider(
                     value = secondaryHue,
                     onValueChange = { h ->
-                        secondaryHue = h
                         onUpdateConfig {
                             it.copy(secondaryColorArgb = ColorUtils.hsvToArgb(h, 1f, 1f))
                         }
@@ -445,6 +470,32 @@ fun ScreenRgbControlCard(
                         enabled = enabled,
                         onCheckedChange = { checked -> onUpdateConfig { it.copy(splitVertical = checked) } }
                     )
+                }
+            }
+
+            if (config.effect == ScreenRgbEffect.SIREN) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.errorContainer
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.rgb_siren_warning_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
                 }
             }
 
@@ -498,18 +549,42 @@ fun MicSyncControlCard(
                     text = stringResource(R.string.mic_controls_title),
                     style = MaterialTheme.typography.titleMedium
                 )
-                if (state.isOn && sample.isBeat) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(stringResource(R.string.mic_beat_detected)) },
-                        leadingIcon = {
+                if (state.isOn && state.activeMode is com.its7ire.flasher.domain.FlashMode.MicSync) {
+                    val isBeat = sample.isBeat
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isBeat) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHighest
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.GraphicEq,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (isBeat) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = stringResource(if (isBeat) R.string.mic_beat_detected else R.string.mic_listening),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isBeat) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
-                    )
+                    }
                 }
             }
 
@@ -569,6 +644,17 @@ fun MicSyncControlCard(
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp))
             )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                BandMeterBar(stringResource(R.string.mic_band_bass), sample.lowEnergy, Modifier.weight(1f))
+                BandMeterBar(stringResource(R.string.mic_band_mid), sample.midEnergy, Modifier.weight(1f))
+                BandMeterBar(stringResource(R.string.mic_band_high), sample.highEnergy, Modifier.weight(1f))
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -662,6 +748,7 @@ fun MicSyncControlCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OutputTargetRow(
     selected: OutputTarget,
@@ -669,10 +756,11 @@ private fun OutputTargetRow(
     enabled: Boolean,
     onSelect: (OutputTarget) -> Unit
 ) {
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = stringResource(R.string.target_label),
@@ -693,6 +781,25 @@ private fun OutputTargetRow(
                 label = { Text(label) }
             )
         }
+    }
+}
+
+@Composable
+private fun BandMeterBar(label: String, value: Float, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        LinearProgressIndicator(
+            progress = { value.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+        )
     }
 }
 
@@ -747,12 +854,12 @@ fun SavedPresetsBar(
                             IconButton(
                                 onClick = { onDelete(preset.id) },
                                 enabled = enabled,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = stringResource(R.string.cd_delete_preset, preset.name),
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }

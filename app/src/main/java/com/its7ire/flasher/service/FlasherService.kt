@@ -123,8 +123,13 @@ class FlasherService : Service() {
             FlasherContract.ACTION_START,
             FlasherContract.ACTION_UPDATE_MODE -> {
                 val requestedMode = intent.readFlashMode() ?: FlashMode.Steady()
-                val autoOffMs = intent.readAutoOffMs()
-                    ?: stateRepository.state.value.autoOffDurationMs
+                val shouldResetTimer = action == FlasherContract.ACTION_START ||
+                    intent.hasExtra(FlasherContract.EXTRA_AUTO_OFF_MS)
+                val autoOffMs = if (shouldResetTimer) {
+                    intent.readAutoOffMs() ?: stateRepository.state.value.autoOffDurationMs
+                } else {
+                    null
+                }
 
                 if (requestedMode is FlashMode.MicSync && !micSyncEngine.hasRecordAudioPermission()) {
                     stateRepository.setError(getString(R.string.error_mic_permission_required))
@@ -138,7 +143,7 @@ class FlasherService : Service() {
                     return START_NOT_STICKY
                 }
 
-                activateMode(requestedMode, autoOffMs)
+                activateMode(requestedMode, autoOffMs, resetAutoOff = shouldResetTimer)
                 return START_NOT_STICKY
             }
 
@@ -173,7 +178,7 @@ class FlasherService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun activateMode(mode: FlashMode, autoOffMs: Long?) {
+    private fun activateMode(mode: FlashMode, autoOffMs: Long?, resetAutoOff: Boolean) {
         shutdownJob?.cancel()
         shutdownJob = null
         currentMode = mode
@@ -183,7 +188,9 @@ class FlasherService : Service() {
 
         updateNotification(mode)
         updateWakeLock(mode)
-        restartAutoOffTimer(autoOffMs)
+        if (resetAutoOff) {
+            restartAutoOffTimer(autoOffMs)
+        }
 
         patternJob?.cancel()
         patternJob = serviceScope.launch {

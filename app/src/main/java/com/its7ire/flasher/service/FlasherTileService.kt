@@ -1,8 +1,10 @@
 package com.its7ire.flasher.service
 
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.its7ire.flasher.FlasherApp
+import com.its7ire.flasher.R
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.TorchHardwareState
 import kotlinx.coroutines.CoroutineScope
@@ -33,12 +35,28 @@ class FlasherTileService : TileService() {
                 when {
                     !state.hasFlashUnit || state.hardwareState is TorchHardwareState.Unavailable -> {
                         tile.state = Tile.STATE_UNAVAILABLE
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            tile.subtitle = getString(R.string.status_unavailable)
+                        }
                     }
                     state.isOn -> {
                         tile.state = Tile.STATE_ACTIVE
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            tile.subtitle = when (val mode = state.activeMode) {
+                                is FlashMode.Steady -> getString(R.string.status_steady)
+                                is FlashMode.Strobe -> getString(R.string.status_strobe, mode.safeFrequencyHz)
+                                is FlashMode.Morse -> getString(R.string.status_morse)
+                                is FlashMode.MicSync -> getString(R.string.status_mic_sync)
+                                is FlashMode.Custom -> getString(R.string.status_sequence)
+                                FlashMode.Off -> getString(R.string.status_off)
+                            }
+                        }
                     }
                     else -> {
                         tile.state = Tile.STATE_INACTIVE
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            tile.subtitle = getString(R.string.status_off)
+                        }
                     }
                 }
                 tile.updateTile()

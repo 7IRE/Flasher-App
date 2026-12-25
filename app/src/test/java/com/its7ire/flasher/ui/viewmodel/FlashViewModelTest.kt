@@ -190,6 +190,86 @@ class FlashViewModelTest {
     }
 
     @Test
+    fun shortcutTorch_togglesOffWhenSteadyAlreadyActive() {
+        val repo = FlasherStateRepository()
+        val controller = FakeFlasherController()
+        val viewModel = buildVm(repo, controller)
+
+        repo.setServiceRunning(true)
+        repo.setActiveMode(FlashMode.Steady())
+
+        viewModel.handleShortcutAction(FlasherContract.SHORTCUT_TORCH)
+        assertEquals(Command.Stop, controller.commands.last())
+    }
+
+    @Test
+    fun screenRgbPreset_preservesKelvinAndTint() {
+        val repo = FlasherStateRepository()
+        val presets = FakePresetRepository()
+        val viewModel = buildVm(repo, FakeFlasherController(), FakeUserPreferences(), presets)
+
+        viewModel.selectTab(UiModeTab.SCREEN_RGB)
+        viewModel.updateScreenRgbConfig { it.copy(useKelvin = true, kelvin = 3_200f, tint = 0.25f) }
+        viewModel.saveCurrentAsPreset("Warm Studio")
+
+        // Mutate away then recall preset
+        viewModel.updateScreenRgbConfig { it.copy(useKelvin = false, kelvin = 6_500f, tint = 0f) }
+        viewModel.applyPreset(viewModel.uiState.value.savedPresets.first())
+
+        val recalled = viewModel.uiState.value.screenRgbConfig
+        assertTrue(recalled.useKelvin)
+        assertEquals(3_200f, recalled.kelvin, 0.1f)
+        assertEquals(0.25f, recalled.tint, 0.01f)
+    }
+
+    @Test
+    fun sequencePreset_savesAsSequenceAndRestoresSteps() {
+        val repo = FlasherStateRepository()
+        val controller = FakeFlasherController()
+        val presets = FakePresetRepository()
+        val viewModel = buildVm(repo, controller, FakeUserPreferences(), presets)
+
+        viewModel.selectTab(UiModeTab.SEQUENCE)
+        viewModel.saveCurrentAsPreset("My Blink")
+        val saved = viewModel.uiState.value.savedPresets.first()
+        assertEquals(PresetKind.SEQUENCE, saved.kind)
+
+        viewModel.applyPreset(saved)
+        val cmd = controller.commands.last() as Command.Start
+        assertTrue(cmd.mode is FlashMode.Custom)
+    }
+
+    @Test
+    fun previewStrobeFrequency_updatesStateWithoutIpcUntilCommit() {
+        val repo = FlasherStateRepository()
+        val controller = FakeFlasherController()
+        val viewModel = buildVm(repo, controller)
+
+        repo.setServiceRunning(true)
+        repo.setActiveMode(FlashMode.Strobe(frequencyHz = 1.0f))
+
+        viewModel.previewStrobeFrequency(2.5f)
+        assertEquals(2.5f, viewModel.uiState.value.selectedStrobeHz, 0.01f)
+        assertTrue(controller.commands.isEmpty())
+
+        viewModel.commitStrobeFrequency()
+        assertEquals(listOf(Command.UpdateMode(FlashMode.Strobe(frequencyHz = 2.5f))), controller.commands)
+    }
+
+    @Test
+    fun updateMorseConfig_forcesScreenTargetOnFlashlessDevice() {
+        val repo = FlasherStateRepository()
+        repo.setFlashCapabilities(hasFlashUnit = false, maxStrengthLevel = 1)
+        val viewModel = buildVm(repo)
+
+        viewModel.updateMorseConfig { it.copy(target = com.its7ire.flasher.domain.OutputTarget.TORCH) }
+        assertEquals(
+            com.its7ire.flasher.domain.OutputTarget.SCREEN,
+            viewModel.uiState.value.morseConfig.target
+        )
+    }
+
+    @Test
     fun dismissError_clearsRepositoryError() {
         val repo = FlasherStateRepository()
         val viewModel = buildVm(repo)

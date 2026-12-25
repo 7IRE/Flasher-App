@@ -2,6 +2,7 @@ package com.its7ire.flasher.ui.screen
 
 import android.app.Activity
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.its7ire.flasher.R
+import com.its7ire.flasher.ui.components.ControlLockBanner
 import com.its7ire.flasher.ui.theme.NightVisionRed
 import com.its7ire.flasher.ui.theme.NightVisionRedText
 import kotlin.math.roundToInt
@@ -50,12 +52,18 @@ import kotlin.math.roundToInt
 fun NightVisionOverlay(
     brightness: Float,
     autoOffRemainingMs: Long?,
+    isControlLocked: Boolean,
+    onUnlock: () -> Unit,
     onBrightnessChange: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
     var showHud by remember { mutableStateOf(true) }
+
+    BackHandler {
+        if (!isControlLocked) onDismiss()
+    }
 
     val sleepFadeFactor = if (autoOffRemainingMs != null && autoOffRemainingMs in 1..30_000L) {
         (autoOffRemainingMs / 30_000f).coerceIn(0.1f, 1f)
@@ -97,15 +105,26 @@ fun NightVisionOverlay(
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { showHud = !showHud })
             }
-            .pointerInput(brightness) {
+            .pointerInput(brightness, isControlLocked) {
                 detectVerticalDragGestures { _, dragAmount ->
+                    if (isControlLocked) return@detectVerticalDragGestures
                     val delta = -dragAmount / 900f
                     onBrightnessChange((brightness + delta).coerceIn(0.05f, 0.5f))
                 }
             }
     ) {
+        if (isControlLocked) {
+            ControlLockBanner(
+                onUnlock = onUnlock,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .safeDrawingPadding()
+                    .padding(16.dp)
+            )
+        }
+
         AnimatedVisibility(
-            visible = showHud,
+            visible = showHud && !isControlLocked,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier

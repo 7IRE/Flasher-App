@@ -97,6 +97,28 @@ object ColorUtils {
         )
     }
 
+    /**
+     * Converts an ARGB integer into HSV `(hue 0..360, saturation 0..1, value 0..1)`.
+     */
+    fun argbToHsv(argb: Int): Triple<Float, Float, Float> {
+        val r = red(argb) / 255f
+        val g = green(argb) / 255f
+        val b = blue(argb) / 255f
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val delta = max - min
+
+        val hue = when {
+            delta == 0f -> 0f
+            max == r -> 60f * (((g - b) / delta) % 6f)
+            max == g -> 60f * (((b - r) / delta) + 2f)
+            else -> 60f * (((r - g) / delta) + 4f)
+        }.let { if (it < 0f) it + 360f else it }
+
+        val sat = if (max == 0f) 0f else delta / max
+        return Triple(hue, sat, max)
+    }
+
     fun packArgb(alpha: Int, red: Int, green: Int, blue: Int): Int {
         return ((alpha and 0xFF) shl 24) or
             ((red and 0xFF) shl 16) or

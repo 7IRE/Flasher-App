@@ -80,6 +80,7 @@
     <string name="morse_pause_label">Loop pause: %1$.1fs</string>
     <string name="morse_preview_empty">Enter a message to preview Morse</string>
     <string name="morse_active_char">Sending: %1$s %2$s</string>
+    <string name="morse_screen_tap_to_stop">Tap anywhere or press Back to stop</string>
 
     <!-- Screen RGB / Fill-Light card -->
     <string name="rgb_controls_title">Screen RGB &amp; Fill-Light</string>
@@ -100,6 +101,8 @@
     <string name="rgb_split_pos_label">Split position: %1$d%%</string>
     <string name="rgb_split_vertical">Vertical split</string>
     <string name="rgb_launch_fullscreen">Open Fullscreen Light</string>
+    <string name="rgb_brightness_readout">Brightness: %1$d%%</string>
+    <string name="rgb_siren_warning_badge">Flashing effect</string>
     <string name="rgb_hud_hint">Tap to show/hide controls • Drag vertically for brightness</string>
     <string name="rgb_exit">Close</string>
 
@@ -116,6 +119,9 @@
     <string name="mic_palette_single">Single</string>
     <string name="mic_beat_detected">BEAT</string>
     <string name="mic_listening">LISTENING</string>
+    <string name="mic_band_bass">Bass</string>
+    <string name="mic_band_mid">Mid</string>
+    <string name="mic_band_high">High</string>
     <string name="mic_open_screen_rgb">Open Synced Screen RGB</string>
 
     <!-- Saved presets -->

@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.its7ire.flasher.data.torch.TorchController
@@ -34,12 +35,17 @@ class MicSyncEngine(
     @Volatile
     private var micLostToAnotherApp = false
 
+    @Volatile
+    private var activeAudioSessionId: Int = -1
+
     private val recordingCallback = object : AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
-            if (configs == null) return
-            // If another client starts recording with a different source while we expect active capture,
-            // AudioRecord.read() will also stop returning fresh frames; flag for graceful pause.
-            if (configs.size > 1) {
+            val sessionId = activeAudioSessionId
+            if (configs == null || sessionId < 0) return
+            val ours = configs.firstOrNull { it.clientAudioSessionId == sessionId }
+            if (ours == null) {
+                micLostToAnotherApp = true
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ours.isClientSilenced) {
                 micLostToAnotherApp = true
             }
         }
@@ -96,6 +102,7 @@ class MicSyncEngine(
         beatDetector.reset()
         cooldownGate.reset()
         micLostToAnotherApp = false
+        activeAudioSessionId = audioRecord.audioSessionId
         var torchPulseOn = false
         val buffer = ShortArray(frameSize)
 
@@ -144,6 +151,7 @@ class MicSyncEngine(
         } catch (e: Exception) {
             return Result.failure(e)
         } finally {
+            activeAudioSessionId = -1
             try {
                 audioManager?.unregisterAudioRecordingCallback(recordingCallback)
             } catch (_: Exception) {

@@ -17,8 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -26,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -130,9 +129,11 @@ fun SteadyControlCard(
 @Composable
 fun StrobeControlCard(
     state: FlasherState,
-    onFrequencyChange: (Float) -> Unit,
+    onFrequencyPreviewChange: (Float) -> Unit,
+    onFrequencyCommit: () -> Unit,
     onSelectPreset: (Float) -> Unit,
-    onDutyCycleChange: (Float) -> Unit,
+    onDutyPreviewChange: (Float) -> Unit,
+    onDutyCommit: () -> Unit,
     onTapTempo: () -> Unit,
     enabled: Boolean,
     modifier: Modifier = Modifier
@@ -177,28 +178,28 @@ fun StrobeControlCard(
                 }
 
                 if (strobeModel.isPhotosensitiveRisk) {
-                    AssistChip(
-                        onClick = {},
-                        label = {
-                            Text(
-                                text = stringResource(R.string.strobe_warning_badge),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        },
-                        leadingIcon = {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.errorContainer
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Warning,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(14.dp)
                             )
-                        },
-                        colors = AssistChipDefaults.assistChipColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            labelColor = MaterialTheme.colorScheme.onErrorContainer,
-                            leadingIconContentColor = MaterialTheme.colorScheme.onErrorContainer
-                        ),
-                        border = null
-                    )
+                            Text(
+                                text = stringResource(R.string.strobe_warning_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                        }
+                    }
                 }
             }
 
@@ -208,8 +209,9 @@ fun StrobeControlCard(
                 value = state.selectedStrobeHz,
                 onValueChange = { raw ->
                     val snapped = (raw * 10f).roundToInt() / 10f
-                    onFrequencyChange(snapped)
+                    onFrequencyPreviewChange(snapped)
                 },
+                onValueChangeFinished = onFrequencyCommit,
                 valueRange = FlashMode.Strobe.MIN_FREQUENCY_HZ..FlashMode.Strobe.MAX_FREQUENCY_HZ,
                 enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = freqCd }
@@ -281,7 +283,8 @@ fun StrobeControlCard(
                     )
                     Slider(
                         value = state.selectedStrobeDuty,
-                        onValueChange = onDutyCycleChange,
+                        onValueChange = onDutyPreviewChange,
+                        onValueChangeFinished = onDutyCommit,
                         valueRange = FlashMode.Strobe.MIN_DUTY_CYCLE..FlashMode.Strobe.MAX_DUTY_CYCLE,
                         enabled = enabled,
                         modifier = Modifier.semantics { contentDescription = dutyCd }
