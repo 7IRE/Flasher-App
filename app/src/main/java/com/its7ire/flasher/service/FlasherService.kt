@@ -5,9 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -59,8 +62,32 @@ class FlasherService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var thermalListener: Any? = null
+    private var batteryReceiverRegistered = false
     private var isInForeground = false
     private var currentMode: FlashMode = FlashMode.Off
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (currentMode is FlashMode.Off) return
+            val threshold = stateRepository.state.value.userPrefs.batteryGuardPercent
+            if (threshold <= 0 || intent == null) return
+
+            val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL
+            if (isCharging) return
+
+            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (level < 0 || scale <= 0) return
+
+            val batteryPct = (level * 100) / scale
+            if (batteryPct <= threshold) {
+                stateRepository.setError(getString(R.string.error_battery_guard, batteryPct))
+                shutdownCleanly()
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -73,6 +100,7 @@ class FlasherService : Service() {
         ensureNotificationChannel()
         observeHardwareState()
         registerThermalGuard()
+        registerBatteryGuard()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -90,7 +118,7 @@ class FlasherService : Service() {
 
             FlasherContract.ACTION_START,
             FlasherContract.ACTION_UPDATE_MODE -> {
-                val requestedMode = intent.readFlashMode() ?: FlashMode.Steady
+                val requestedMode = intent.readFlashMode() ?: FlashMode.Steady()
                 val autoOffMs = intent.readAutoOffMs()
                     ?: stateRepository.state.value.autoOffDurationMs
 
@@ -120,6 +148,7 @@ class FlasherService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterBatteryGuard()
         unregisterThermalGuard()
         releaseWakeLock()
         serviceScope.cancel()
@@ -242,7 +271,7 @@ class FlasherService : Service() {
 
         val title = when (mode) {
             is FlashMode.Strobe -> getString(R.string.notification_title_strobe, mode.safeFrequencyHz)
-            FlashMode.Steady, FlashMode.Off -> getString(R.string.notification_title_steady)
+            is FlashMode.Steady, FlashMode.Off -> getString(R.string.notification_title_steady)
         }
 
         return NotificationCompat.Builder(this, FlasherContract.NOTIFICATION_CHANNEL_ID)
@@ -365,6 +394,27 @@ class FlasherService : Service() {
             // Safe cleanup if already detached.
         } finally {
             thermalListener = null
+        }
+    }
+
+    private fun registerBatteryGuard() {
+        if (batteryReceiverRegistered) return
+        try {
+            registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            batteryReceiverRegistered = true
+        } catch (_: Exception) {
+            batteryReceiverRegistered = false
+        }
+    }
+
+    private fun unregisterBatteryGuard() {
+        if (!batteryReceiverRegistered) return
+        try {
+            unregisterReceiver(batteryReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Already unregistered.
+        } finally {
+            batteryReceiverRegistered = false
         }
     }
 

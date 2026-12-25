@@ -14,6 +14,7 @@ object FlasherContract {
     const val ACTION_STOP = "com.its7ire.flasher.action.STOP"
 
     const val EXTRA_MODE_TYPE = "com.its7ire.flasher.extra.MODE_TYPE"
+    const val EXTRA_STRENGTH_LEVEL = "com.its7ire.flasher.extra.STRENGTH_LEVEL"
     const val EXTRA_STROBE_HZ = "com.its7ire.flasher.extra.STROBE_HZ"
     const val EXTRA_STROBE_DUTY = "com.its7ire.flasher.extra.STROBE_DUTY"
     const val EXTRA_AUTO_OFF_MS = "com.its7ire.flasher.extra.AUTO_OFF_MS"
@@ -27,7 +28,14 @@ object FlasherContract {
     fun Intent.putFlashMode(mode: FlashMode): Intent = apply {
         when (mode) {
             FlashMode.Off -> removeExtra(EXTRA_MODE_TYPE)
-            FlashMode.Steady -> putExtra(EXTRA_MODE_TYPE, MODE_STEADY)
+            is FlashMode.Steady -> {
+                putExtra(EXTRA_MODE_TYPE, MODE_STEADY)
+                if (mode.strengthLevel != null) {
+                    putExtra(EXTRA_STRENGTH_LEVEL, mode.strengthLevel)
+                } else {
+                    removeExtra(EXTRA_STRENGTH_LEVEL)
+                }
+            }
             is FlashMode.Strobe -> {
                 putExtra(EXTRA_MODE_TYPE, MODE_STROBE)
                 putExtra(EXTRA_STROBE_HZ, mode.safeFrequencyHz)
@@ -38,7 +46,14 @@ object FlasherContract {
 
     fun Intent.readFlashMode(): FlashMode? {
         return when (getStringExtra(EXTRA_MODE_TYPE)) {
-            MODE_STEADY -> FlashMode.Steady
+            MODE_STEADY -> {
+                val strength = if (hasExtra(EXTRA_STRENGTH_LEVEL)) {
+                    getIntExtra(EXTRA_STRENGTH_LEVEL, 1).coerceAtLeast(1)
+                } else {
+                    null
+                }
+                FlashMode.Steady(strengthLevel = strength)
+            }
             MODE_STROBE -> {
                 val hz = getFloatExtra(EXTRA_STROBE_HZ, FlashMode.Strobe.DEFAULT_FREQUENCY_HZ)
                 val duty = getFloatExtra(EXTRA_STROBE_DUTY, FlashMode.Strobe.DEFAULT_DUTY_CYCLE)

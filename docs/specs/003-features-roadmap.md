@@ -42,18 +42,18 @@ flowchart LR
 
 ### Phase 2 — UI Redesign & Core Lighting Controls
 *Spec: [`002-ui-redesign.md`](./002-ui-redesign.md)*
-- [ ] Dark-first OLED theme + optional **Light Mode** / **System** toggle + dark XML startup window
-- [ ] Responsive scrollable layout (compact phones + landscape two-pane)
-- [ ] Hero Power Button + live scrollable Mode Selector (switch modes while ON)
-- [ ] Continuous Strobe slider (`0.5–10 Hz` / BPM) + quick presets + duty-cycle toggle
-- [ ] **Tap-Tempo Button** (manual beat sync without microphone permission)
-- [ ] Torch brightness / strength control (API 33+ `turnOnTorchWithStrengthLevel`)
-- [ ] **Auto-Off Timer + Sleep Fade** (`1m / 5m / 15m / 30m`, gradual dim-out for Screen RGB)
-- [ ] **Night Vision / Red-Light Mode** (1-tap dim deep-red screen)
-- [ ] **Battery & Thermal Guard** (configurable auto-off at low battery % or `THERMAL_STATUS_SEVERE+`)
-- [ ] **Control Lock** (touch lock with press-and-hold unlock for pocket/party/camping use)
-- [ ] Photosensitive seizure warning for strobe `> 3 Hz`
-- [ ] Full TalkBack accessibility labels & offline/bundled typography
+- [x] Dark-first OLED theme + optional **Light Mode** / **System** toggle + dark XML startup window
+- [x] Responsive scrollable layout (compact phones + landscape two-pane)
+- [x] Hero Power Button + live scrollable Mode Selector (switch modes while ON)
+- [x] Continuous Strobe slider (`0.5–10 Hz` / BPM) + quick presets + duty-cycle toggle
+- [x] **Tap-Tempo Button** (manual beat sync without microphone permission)
+- [x] Torch brightness / strength control (API 33+ `turnOnTorchWithStrengthLevel`)
+- [x] **Auto-Off Timer + Sleep Fade** (`1m / 5m / 15m / 30m`, gradual dim-out for Screen RGB)
+- [x] **Night Vision / Red-Light Mode** (1-tap dim deep-red screen)
+- [x] **Battery & Thermal Guard** (configurable auto-off at low battery % or `THERMAL_STATUS_SEVERE+`)
+- [x] **Control Lock** (touch lock with press-and-hold unlock for pocket/party/camping use)
+- [x] Photosensitive seizure warning for strobe `> 3 Hz`
+- [x] Full TalkBack accessibility labels & offline/bundled typography
 
 **Exit criteria**: Passes Compose UI & semantics checks on Dark and Light themes across compact & landscape screens.
 

@@ -16,7 +16,7 @@ class PatternEngineTest {
         val fakeTorch = FakeTorchController()
         val engine = PatternEngine(fakeTorch, clockMs = { 0L }, delayFn = {})
 
-        val result = engine.runMode(FlashMode.Steady)
+        val result = engine.runMode(FlashMode.Steady())
 
         assertTrue(result.isSuccess)
         assertEquals(listOf(true), fakeTorch.events)
@@ -38,7 +38,7 @@ class PatternEngineTest {
         var now = 0L
         val recordedDelays = mutableListOf<Long>()
         val fakeTorch = FakeTorchController()
-        fakeTorch.onSetTorch = { now += 20L } // Simulate 20ms binder IPC cost
+        fakeTorch.onSetTorch = { now += 20L }
 
         val engine = PatternEngine(
             torchController = fakeTorch,

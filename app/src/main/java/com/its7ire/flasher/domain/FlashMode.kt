@@ -23,7 +23,10 @@ data class StrobePreset(
  */
 sealed interface FlashMode {
     data object Off : FlashMode
-    data object Steady : FlashMode
+
+    data class Steady(
+        val strengthLevel: Int? = null
+    ) : FlashMode
 
     data class Strobe(
         val frequencyHz: Float = DEFAULT_FREQUENCY_HZ,
@@ -34,6 +37,9 @@ sealed interface FlashMode {
 
         val safeDutyCycle: Float
             get() = dutyCycle.coerceIn(MIN_DUTY_CYCLE, MAX_DUTY_CYCLE)
+
+        val bpm: Int
+            get() = (safeFrequencyHz * 60f).roundToLong().toInt()
 
         /**
          * Total cycle period in milliseconds derived from [safeFrequencyHz].
@@ -83,16 +89,20 @@ sealed interface FlashMode {
     }
 
     companion object {
-        /**
-         * Presets mirroring legacy V1.0 speeds (1000ms..50ms half-cycles) with explicit Hz labels.
-         */
         val strobePresets: List<StrobePreset> = listOf(
-            StrobePreset(label = "1", frequencyHz = 0.5f),
-            StrobePreset(label = "2", frequencyHz = 0.625f),
-            StrobePreset(label = "3", frequencyHz = 1.25f),
-            StrobePreset(label = "4", frequencyHz = 2.5f),
-            StrobePreset(label = "5", frequencyHz = 5.0f),
-            StrobePreset(label = "6", frequencyHz = 10.0f)
+            StrobePreset(label = "Slow", frequencyHz = 0.5f),
+            StrobePreset(label = "Pulse", frequencyHz = 1.0f),
+            StrobePreset(label = "Medium", frequencyHz = 2.5f),
+            StrobePreset(label = "Fast", frequencyHz = 5.0f),
+            StrobePreset(label = "Max", frequencyHz = 8.0f)
+        )
+
+        val autoOffOptionsMs: List<Long?> = listOf(
+            null,
+            60_000L,
+            5 * 60_000L,
+            15 * 60_000L,
+            30 * 60_000L
         )
     }
 }

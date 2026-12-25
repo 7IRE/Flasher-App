@@ -26,8 +26,8 @@ class FlasherStateRepositoryTest {
         assertEquals(5.0f, repo.state.value.selectedStrobeHz)
         assertTrue(repo.state.value.isOn)
 
-        repo.setActiveMode(FlashMode.Steady)
-        assertEquals(FlashMode.Steady, repo.state.value.activeMode)
+        repo.setActiveMode(FlashMode.Steady())
+        assertTrue(repo.state.value.activeMode is FlashMode.Steady)
         assertEquals(5.0f, repo.state.value.selectedStrobeHz)
     }
 

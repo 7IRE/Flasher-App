@@ -1,10 +1,12 @@
 package com.its7ire.flasher
 
 import android.app.Application
+import com.its7ire.flasher.data.prefs.SharedPrefsUserPreferences
 import com.its7ire.flasher.data.torch.Camera2TorchController
 import com.its7ire.flasher.data.torch.TorchController
 import com.its7ire.flasher.domain.FlasherController
 import com.its7ire.flasher.domain.FlasherStateRepository
+import com.its7ire.flasher.domain.UserPreferences
 import com.its7ire.flasher.service.AndroidFlasherController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,9 @@ class FlasherApp : Application() {
 
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    lateinit var userPreferences: UserPreferences
+        private set
+
     lateinit var stateRepository: FlasherStateRepository
         private set
 
@@ -29,7 +34,8 @@ class FlasherApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        stateRepository = FlasherStateRepository()
+        userPreferences = SharedPrefsUserPreferences(this)
+        stateRepository = FlasherStateRepository(initialPrefs = userPreferences.load())
         torchController = Camera2TorchController(
             context = this,
             stateRepository = stateRepository

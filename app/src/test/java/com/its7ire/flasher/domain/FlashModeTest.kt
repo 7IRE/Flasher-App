@@ -28,9 +28,10 @@ class FlashModeTest {
     }
 
     @Test
-    fun strobe_computesSymmetricDurationsForStandardFrequency() {
+    fun strobe_computesSymmetricDurationsAndBpm() {
         val strobe = FlashMode.Strobe(frequencyHz = 2.0f, dutyCycle = 0.5f)
         assertEquals(500L, strobe.cyclePeriodMs)
+        assertEquals(120, strobe.bpm)
         assertEquals(250L, strobe.onDurationMs())
         assertEquals(250L, strobe.offDurationMs())
         val steps = strobe.toSteps()
@@ -50,10 +51,10 @@ class FlashModeTest {
     }
 
     @Test
-    fun strobePresets_coverExpectedLegacyRangeInOrder() {
+    fun strobePresets_coverExpectedRangeInOrder() {
         val presets = FlashMode.strobePresets
-        assertEquals(6, presets.size)
+        assertEquals(5, presets.size)
         assertEquals(0.5f, presets.first().frequencyHz)
-        assertEquals(10.0f, presets.last().frequencyHz)
+        assertEquals(8.0f, presets.last().frequencyHz)
     }
 }

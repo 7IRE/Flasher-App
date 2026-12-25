@@ -84,7 +84,7 @@ Spec: [`docs/specs/001-torch-backend-reliability.md`](./docs/specs/001-torch-bac
   - **Impact**: Strobe freezes/stutters when the screen turns off or Doze activates; 50 ms toggles can overheat or stall some camera drivers.
   - **Fix direction**: Acquire a timeout-bounded `PARTIAL_WAKE_LOCK` only while an active timed pattern runs with screen off, enforce a safe minimum pulse/cooldown floor, and measure monotonic elapsed time (`SystemClock.elapsedRealtime()`) for drift-free timing.
 
-- [ ] **BUG-011** (`Medium`) — **No `onTaskRemoved()`, auto-off safety timer, or photosensitive warning** *(Phase 1 completed `onTaskRemoved()`, auto-off timer backend, and API 29+ thermal guard; UI timer/warning & battery guard remain in Phase 2.)*
+- [x] **BUG-011** (`Medium`) — **No `onTaskRemoved()`, auto-off safety timer, or photosensitive warning**
   - **Location**: `app/src/main/java/com/its7ire/flasher/Service/flasherService.kt`, `app/src/main/java/com/its7ire/flasher/Screen/MainScreen.kt`
   - **Root cause**: No defined behavior when user swipes the app away from Recents, no safety shutoff timer, and no warning before rapid strobing (> 3 Hz).
   - **Impact**: Battery drain, LED overheating, and photosensitive epilepsy risk.
@@ -102,7 +102,7 @@ Spec: [`docs/specs/001-torch-backend-reliability.md`](./docs/specs/001-torch-bac
 
 Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
 
-- [ ] **UI-001** (`High`) — **Oversized fixed layout clips on compact/landscape screens**
+- [x] **UI-001** (`High`) — **Oversized fixed layout clips on compact/landscape screens**
   - **Location**: `app/src/main/java/com/its7ire/flasher/Screen/MainScreen.kt:51-78`, `app/src/main/java/com/its7ire/flasher/composables/ToggleButton.kt:53`
   - **Root cause**: All 6 speed buttons reuse the `160.dp` `GlowingPowerButton` (4 rows × `160.dp` = `640.dp` minimum height) inside a non-scrollable `Column`.
   - **Impact**: Buttons clip or overlap on smaller phones, split-screen windows, and landscape orientation.
@@ -120,7 +120,7 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
   - **Impact**: Breaks visual consistency and contrast in Light Mode.
   - **Fix direction**: Use `MaterialTheme.colorScheme` tokens exclusively across Dark-first OLED and optional Light Mode themes.
 
-- [ ] **UI-004** (`Medium`) — **Light XML window theme causes white startup flash**
+- [x] **UI-004** (`Medium`) — **Light XML window theme causes white startup flash**
   - **Location**: `app/src/main/res/values/themes.xml:4`
   - **Root cause**: `parent="android:Theme.Material.Light.NoActionBar"`.
   - **Impact**: Blinding white flash before Compose renders when opening the flashlight app in the dark.
@@ -132,13 +132,13 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
   - **Impact**: Users must turn the light OFF and ON again just to stop strobing and return to steady torch.
   - **Fix direction**: Expose live mode switching (`Steady`, `Strobe`, `Morse`, `Screen RGB`, `Sound Sync`) while active.
 
-- [ ] **UI-006** (`Medium`) — **Unclear speed controls & missing status/feedback UI**
+- [x] **UI-006** (`Medium`) — **Unclear speed controls & missing status/feedback UI**
   - **Location**: `app/src/main/java/com/its7ire/flasher/Screen/MainScreen.kt:64-77`
   - **Root cause**: Speed buttons show only `LooksOne`..`Looks6` icons with no Hz/BPM/ms labels; no header, active-mode status pill, permission banner, or error snackbar exists.
   - **Impact**: Users cannot tell what `1` vs `6` means or diagnose failures.
   - **Fix direction**: Add top status pill, labeled speed presets + continuous Hz slider, permission rationale banner, and `SnackbarHost`.
 
-- [ ] **UI-007** (`Medium`) — **GMS downloadable fonts fail offline / on de-Googled devices**
+- [x] **UI-007** (`Medium`) — **GMS downloadable fonts fail offline / on de-Googled devices**
   - **Location**: `app/src/main/java/com/its7ire/flasher/ui/theme/Type.kt:13-31`
   - **Root cause**: Loads `Roboto` and `Amaranth` via `com.google.android.gms.fonts`.
   - **Impact**: Inconsistent fallback typography on AOSP/emulator/offline devices and unnecessary Play Services dependency.
@@ -172,7 +172,7 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
   - **Location**: `flasherService.kt:28,60-68,88,93,99-100`, `MainScreen.kt:39`
   - **Fix direction**: Move UI/notification strings to `res/values/strings.xml`, centralize intent actions/extras/channel IDs in `FlasherContract` constants, and model modes/speeds with a sealed `FlashMode` type.
 
-- [ ] **ARCH-004** (`Low`) — **Dead code, unused imports, and unused theme definitions**
+- [x] **ARCH-004** (`Low`) — **Dead code, unused imports, and unused theme definitions**
   - **Location**: `AppScreenViewModel.kt:3-6`, `Type.kt:4-6`, `Theme.kt:2,10,14` + unused contrast palettes & `ColorFamily`, `Color.kt` (225 lines mostly unused), `res/values/colors.xml` (template `purple_*`/`teal_*`).
   - **Fix direction**: Prune unused imports, palettes, and template resources during Phase 1/2 rework.
 

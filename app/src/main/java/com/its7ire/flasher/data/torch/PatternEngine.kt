@@ -25,7 +25,7 @@ class PatternEngine(
     suspend fun runMode(mode: FlashMode): Result<Unit> {
         return when (mode) {
             FlashMode.Off -> torchController.setTorch(false)
-            FlashMode.Steady -> torchController.setTorch(true)
+            is FlashMode.Steady -> torchController.setTorch(true, mode.strengthLevel)
             is FlashMode.Strobe -> runSteps(mode.toSteps(), loop = true)
         }
     }

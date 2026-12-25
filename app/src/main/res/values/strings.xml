@@ -9,10 +9,93 @@
     <string name="notification_text_tap_to_open">Tap to open Flasher</string>
     <string name="notification_action_stop">Turn Off</string>
 
+    <!-- Status pills & top bar -->
+    <string name="status_off">OFF</string>
+    <string name="status_steady">TORCH ON</string>
+    <string name="status_strobe">STROBE • %.1f Hz</string>
+    <string name="status_night_red">NIGHT RED</string>
+    <string name="status_busy">CAMERA BUSY</string>
+    <string name="status_unavailable">NO FLASH</string>
+    <string name="status_thermal">THERMAL LIMIT</string>
+    <string name="power_hint_on">Tap to turn on</string>
+    <string name="power_hint_off">Tap to turn off</string>
+    <string name="power_hint_night_open">Night Vision active</string>
+
+    <!-- Mode tabs -->
+    <string name="mode_steady">Steady</string>
+    <string name="mode_strobe">Strobe</string>
+    <string name="mode_night_red">Night Red</string>
+
+    <!-- Steady card -->
+    <string name="steady_controls_title">Torch Brightness</string>
+    <string name="steady_strength_value">Level %1$d of %2$d</string>
+    <string name="steady_single_level_note">This device supports a single flash brightness level.</string>
+    <string name="steady_open_night_vision">Open Night Vision Red</string>
+
+    <!-- Strobe card -->
+    <string name="strobe_controls_title">Strobe Controls</string>
+    <string name="strobe_frequency_readout">%1$.1f Hz (%2$d BPM)</string>
+    <string name="strobe_duty_cycle_label">Duty cycle: %1$d%% ON</string>
+    <string name="strobe_tap_tempo">Tap Tempo</string>
+    <string name="strobe_tap_tempo_hint">Tap to beat (%1$.1f Hz)</string>
+    <string name="strobe_advanced_toggle">Duty cycle</string>
+    <string name="strobe_warning_badge">High Hz (&gt;3 Hz)</string>
+
+    <!-- Night Vision card & overlay -->
+    <string name="night_vision_title">Night Vision Red Light</string>
+    <string name="night_vision_desc">Low-intensity deep red screen light that preserves night adaptation.</string>
+    <string name="night_vision_brightness">Red brightness: %1$d%%</string>
+    <string name="night_vision_launch">Open Fullscreen Red Light</string>
+    <string name="night_vision_exit">Close</string>
+    <string name="night_vision_hint">Tap to show/hide controls • Drag vertically for brightness</string>
+
+    <!-- Utility bar & timer -->
+    <string name="timer_label">Auto-off</string>
+    <string name="timer_off">Off</string>
+    <string name="timer_minutes">%1$dm</string>
+    <string name="timer_remaining">Auto-off in %1$s</string>
+
+    <!-- Control lock -->
+    <string name="cd_lock_controls">Lock controls</string>
+    <string name="cd_unlock_controls">Controls locked</string>
+    <string name="lock_banner_text">Controls locked — hold to unlock</string>
+
+    <!-- Permission banner -->
+    <string name="permission_notifications_title">Enable notification controls</string>
+    <string name="permission_notifications_body">Allow notifications to show a quick Turn Off button while the light is on.</string>
+    <string name="permission_allow">Allow</string>
+
+    <!-- Photosensitive warning dialog -->
+    <string name="photo_warning_title">Photosensitive Seizure Warning</string>
+    <string name="photo_warning_message">Strobe frequencies above 3 Hz may trigger seizures in people with photosensitive epilepsy. Continue only if safe for everyone nearby.</string>
+    <string name="photo_warning_continue">I understand, continue</string>
+    <string name="photo_warning_cancel">Cancel</string>
+
+    <!-- Settings sheet -->
+    <string name="settings_title">Settings</string>
+    <string name="cd_open_settings">Open settings</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_dark">Dark OLED</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_system">System</string>
+    <string name="settings_dynamic_color">Dynamic color (Android 12+)</string>
+    <string name="settings_haptics">Haptic feedback</string>
+    <string name="settings_battery_guard">Battery Guard (auto-off)</string>
+    <string name="settings_battery_guard_off">Off</string>
+    <string name="settings_battery_guard_pct">%1$d%%</string>
+    <string name="settings_battery_guard_desc">Automatically stops the light when battery reaches this level while unplugged.</string>
+    <string name="settings_reset_warning">Reset photosensitive warning</string>
+    <string name="settings_reset_warning_done">Warning reset</string>
+    <string name="settings_version">Flasher V2.0 (Phase 2)</string>
+
     <!-- Accessibility & controls -->
     <string name="cd_power_button">Power</string>
     <string name="cd_steady_mode">Steady flashlight mode</string>
-    <string name="cd_strobe_preset">Strobe speed %1$s (%2$.2f hertz)</string>
+    <string name="cd_strobe_preset">Strobe speed %1$s (%2$.1f hertz)</string>
+    <string name="cd_frequency_slider">Strobe frequency slider</string>
+    <string name="cd_strength_slider">Flashlight brightness level slider</string>
+    <string name="cd_duty_slider">Strobe duty cycle slider</string>
+    <string name="cd_night_brightness_slider">Night vision red brightness slider</string>
     <string name="flasher_state_on">On</string>
     <string name="flasher_state_off">Off</string>
     <string name="state_selected">Selected</string>
@@ -22,6 +105,7 @@
     <string name="error_torch_unavailable">No camera flash unit is available on this device.</string>
     <string name="error_torch_in_use">Flashlight is currently in use by another app.</string>
     <string name="error_torch_thermal">Flashlight paused because the device is too warm.</string>
+    <string name="error_battery_guard">Flashlight paused by Battery Guard (%1$d%% remaining).</string>
     <string name="error_torch_generic">Unable to control flashlight: %1$s</string>
     <string name="error_fgs_start_failed">Unable to start flashlight background service.</string>
 </resources>

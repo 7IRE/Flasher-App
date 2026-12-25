@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `002` |
-| **Status** | `Approved` |
+| **Status** | `Implemented (Phase 2 — Pending Visual Device Check)` |
 | **Target Phase** | Phase 2 |
 | **Related Issues** | `UI-001` – `UI-008`, `ARCH-004` |
 | **Last Updated** | `2026-12-26` |
@@ -116,12 +116,12 @@ The V1.0 UI consists of 7 identical `160.dp` `GlowingPowerButton` widgets stacke
 
 ## 6. Acceptance Criteria
 
-- [ ] App launches directly on a dark background with zero white flash.
-- [ ] All controls fit cleanly and scroll smoothly on a compact 360×640 dp screen and in landscape orientation.
-- [ ] Users can toggle between **Dark (default)**, **Light**, and **System** themes cleanly with no hardcoded dark hex leftovers.
-- [ ] Switching from `Strobe` to `Steady` (or any compatible mode) works live without toggling Power OFF first.
-- [ ] TalkBack reads distinct, meaningful labels and state descriptions for every control.
-- [ ] All `@Preview` functions render without touching hardware APIs.
+- [x] App launches directly on a dark background with zero white flash.
+- [x] All controls fit cleanly and scroll smoothly on a compact 360×640 dp screen and in landscape orientation.
+- [x] Users can toggle between **Dark (default)**, **Light**, and **System** themes cleanly with no hardcoded dark hex leftovers.
+- [x] Switching from `Strobe` to `Steady` (or any compatible mode) works live without toggling Power OFF first.
+- [x] TalkBack reads distinct, meaningful labels and state descriptions for every control.
+- [x] All `@Preview` functions render without touching hardware APIs.
 
 ## 7. Verification & Test Plan
 

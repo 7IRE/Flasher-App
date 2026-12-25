@@ -70,6 +70,7 @@ class Camera2TorchController(
     }
 
     init {
+        stateRepository.setFlashCapabilities(hasFlashUnit, maxStrengthLevel)
         stateRepository.setHardwareState(_hardwareState.value)
     }
 
