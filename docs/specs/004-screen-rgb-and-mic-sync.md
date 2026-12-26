@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `004` |
-| **Status** | `Implemented (Phase 3 — Pending Device Check)` |
+| **Status** | `Implemented (V2.0.0 — Pending Device Check)` |
 | **Target Phase** | Phase 3 |
 | **Related Issues** | `BUG-012` |
 | **Last Updated** | `2026-12-26` |
@@ -33,9 +33,9 @@ The rear camera LED is single-color and unavailable on flashless devices (tablet
 ### Functional Requirements
 - **RGB-1 (Fullscreen Override)**: Enters fullscreen immersive mode with `window.attributes.screenBrightness = 1.0f` (configurable via vertical swipe gesture; **always restored** to previous value on exit) and `FLAG_KEEP_SCREEN_ON`.
 - **RGB-2 (Color Controls)**:
-  - HSV color wheel / sliders + optional Hex input.
+  - HSV sliders (derived from `screenRgbConfig` via `ColorUtils.argbToHsv()`); optional Hex input queued post-V2.0.0.
   - **Photography Fill-Light Mode**: Kelvin temperature slider (`2000K` candle → `3200K` warm → `5500K` daylight → `6500K` neutral → `9000K` cool) plus subtle green/magenta **tint** slider.
-  - **Night Vision Shortcut**: Instant dim deep-red (`#6E0000`) at low screen brightness (`0.05–0.15f`).
+  - **Night Vision Shortcut**: Instant dim deep-red (`#8B0000`) at low screen brightness (`0.05–0.5f`).
 - **RGB-3 (Dual-Color Split Screen)**: Horizontal or vertical two-color gradient with adjustable blend/split position and optional swap/rotate.
 - **RGB-4 (Animated Effects)**:
   - `Solid`
@@ -44,10 +44,10 @@ The rear camera LED is single-color and unavailable on flashless devices (tablet
   - `Candle Flicker` (warm organic pseudo-random luminance jitter)
   - `Siren / Alert` (alternating dual-color flash with photosensitive warning)
 - **RGB-5 (Minimal HUD & Control Lock)**:
-  - Tap screen to toggle minimal overlay controls.
-  - Vertical swipe adjusts screen brightness smoothly.
-  - Compatible with **Control Lock** (Spec 002) and **Sleep Fade** (gradual brightness ramp-down over last 30s of auto-off timer).
-- **RGB-6 (OLED Note)**: Display a subtle hint when running full-white at max brightness for extended durations to respect screen heat/power.
+  - Tap screen to toggle minimal overlay controls; `BackHandler` closes cleanly unless locked.
+  - Vertical swipe adjusts screen brightness smoothly with live `%` readout.
+  - Compatible with **Control Lock** (`ControlLockBanner` rendered when locked) and **Sleep Fade** (gradual brightness ramp-down over last 30s of auto-off timer across all effects incl. `SIREN` & `DUAL_SPLIT`).
+- **RGB-6 (OLED Note — Post-V2.0.0)**: Optional subtle hint when running full-white at max brightness for extended durations to respect screen heat/power.
 
 ---
 
@@ -102,7 +102,7 @@ flowchart LR
 ## 5. Edge Cases & Error Handling
 
 - **Permission denied (`RECORD_AUDIO`)** → Keep Screen RGB and all non-mic modes working; show clear inline explanation with one-tap **Grant Permission** / **Open App Settings** and remind user of **Tap Tempo** as a no-permission alternative.
-- **Microphone taken by another app (phone call / recorder)** → Monitor `AudioManager.AudioRecordingCallback`; pause Mic Sync cleanly, release `AudioRecord`, and display snackbar `"Microphone in use by another app"`.
+- **Microphone taken by another app (phone call / recorder)** → Monitor `AudioManager.AudioRecordingCallback` using our own `clientAudioSessionId` / `isClientSilenced` (API 29+) so always-on voice assistants don't cause false positives; pause Mic Sync cleanly, release `AudioRecord`, and display snackbar `"Microphone in use by another app"`.
 - **Silent room / noisy club** → Adaptive moving-average noise floor avoids getting stuck permanently ON or completely dead.
 - **Flashless device** → Automatically lock output target to `Screen RGB Only` with explanatory caption.
 - **Screen RGB exit** → Always restore original `screenBrightness` and clear `FLAG_KEEP_SCREEN_ON` in `DisposableEffect.onDispose`.
@@ -118,7 +118,7 @@ flowchart LR
 ## 7. Verification & Test Plan
 
 - **Unit tests**:
-  - `KelvinToRgbConverter` color accuracy sanity checks.
-  - `BeatDetector` fed synthetic sine/impulse PCM buffers (silence, steady hum, rhythmic kicks at 90/120/140 BPM).
-  - `TorchCooldownGate` enforcing minimum gap regardless of rapid trigger spikes.
+  - `ColorUtilsTest` (Kelvin warm/cool sanity checks + `hsvToArgb` / `argbToHsv` round-trip).
+  - `BeatDetectorTest` (silence, impulse spikes, held loud frame gating).
+  - `TorchCooldownGateTest` (enforces minimum `80 ms` gap and `65 ms` max pulse duration).
 - **Manual device tests**: Play music from another speaker, verify Torch + Screen RGB responsiveness, deny/revoke `RECORD_AUDIO` mid-session, receive a phone call during Mic Sync, verify battery/thermal guard behavior, verify original brightness restores after exiting Screen RGB.

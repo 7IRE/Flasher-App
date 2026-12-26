@@ -1,6 +1,6 @@
 # Flasher — Issue Backlog & Legacy Audit
 
-This file tracks every verified issue discovered in **Flasher V1.0** (tagged [`V0.0.1`](https://github.com/7IRE/Flasher-App/releases/tag/V0.0.1), commit `4ab8c3b`).
+This file tracks every verified issue discovered in **Flasher V1.0** (tagged [`V0.0.1`](https://github.com/7IRE/Flasher-App/releases/tag/V0.0.1), commit `4ab8c3b`) and resolved during the **V2.0.0** rework (tagged [`V2.0.0`](https://github.com/7IRE/Flasher-App/releases/tag/V2.0.0)).
 
 Every rework task follows the Spec-Driven workflow documented in [`AGENTS.md`](./AGENTS.md): pick an issue below, review its linked spec in [`docs/specs/`](./docs/specs/), implement with tests, and check off the box in the same PR/commit.
 
@@ -8,15 +8,15 @@ Every rework task follows the Spec-Driven workflow documented in [`AGENTS.md`](.
 
 ## Summary
 
-| Category | Critical | High | Medium | Low | Total |
+| Category | Critical | High | Medium | Low | Resolved / Total |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| Backend & Service (`BUG`) | 3 | 6 | 2 | 1 | 12 |
-| UI, UX & Accessibility (`UI`) | 0 | 2 | 5 | 1 | 8 |
-| Architecture & Code Quality (`ARCH`) | 0 | 0 | 3 | 2 | 5 |
-| Build & Dependencies (`BUILD`) | 0 | 0 | 2 | 1 | 3 |
-| Testing (`TEST`) | 0 | 1 | 0 | 0 | 1 |
-| Repository Hygiene (`REPO`) | 0 | 0 | 1 | 1 | 2 |
-| **Total** | **3** | **9** | **13** | **6** | **31** |
+| Backend & Service (`BUG`) | 3 | 6 | 2 | 1 | 12 / 12 |
+| UI, UX & Accessibility (`UI`) | 0 | 2 | 5 | 1 | 8 / 8 |
+| Architecture & Code Quality (`ARCH`) | 0 | 0 | 3 | 2 | 5 / 5 |
+| Build & Dependencies (`BUILD`) | 0 | 0 | 2 | 1 | 2 / 3 |
+| Testing (`TEST`) | 0 | 1 | 0 | 0 | 0 / 1 *(51 unit tests done; UI tests open)* |
+| Repository Hygiene (`REPO`) | 0 | 0 | 1 | 1 | 2 / 2 |
+| **Total** | **3** | **9** | **13** | **6** | **29 / 31** |
 
 ---
 
@@ -206,7 +206,7 @@ Spec: [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md)
 
 ## 5. Testing (`TEST`)
 
-- [ ] **TEST-001** (`High`) — **Zero real unit or UI tests** *(Unit suite expanded to 45 passing tests across 12 test classes; Compose UI tests remain optional on emulator/device.)*
+- [ ] **TEST-001** (`High`) — **Zero real unit or UI tests** *(Unit suite expanded to 51 passing tests across 12 test classes; Compose UI tests remain optional on emulator/device.)*
   - **Location**: `app/src/test/java/com/its7ire/flasher/ExampleUnitTest.kt`, `app/src/androidTest/java/com/its7ire/flasher/ExampleInstrumentedTest.kt`
   - **Fix direction**: Add JUnit tests for `FlashMode` timing, `MorseEncoder`, beat detector math (Mic Sync), `FlashViewModel` with fake `TorchController`, plus Compose UI tests for mode switching and accessibility labels.
 

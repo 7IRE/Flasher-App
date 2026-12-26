@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `001` |
-| **Status** | `Implemented (Pending Manual Device Verification)` |
+| **Status** | `Implemented (V2.0.0 — Pending Manual Device Verification)` |
 | **Target Phase** | Phase 1 |
 | **Related Issues** | `BUG-001` – `BUG-012`, `ARCH-001` – `ARCH-003`, `ARCH-005` |
 | **Last Updated** | `2026-12-26` |
@@ -38,7 +38,7 @@ In Flasher V1.0 (`V0.0.1`), the torch backend has multiple critical reliability 
 - **FR-1**: `TorchController` locates and caches the primary rear camera with `FLASH_INFO_AVAILABLE == true` (preferring `LENS_FACING_BACK`).
 - **FR-2**: Supports steady torch, configurable strobe (`frequencyHz`, `dutyCycle`), timed pattern playback (reusable for Morse/SOS/Custom Sequencer), and optional API 33+ brightness strength (`turnOnTorchWithStrengthLevel`).
 - **FR-3**: Registers `CameraManager.TorchCallback` to keep repository state synced when Quick Settings, the Camera app, or thermal throttling alters the torch.
-- **FR-4**: `FlasherService` accepts explicit actions (`ACTION_START`, `ACTION_UPDATE_MODE`, `ACTION_STOP`) sent from `FlasherController` / `ViewModel`, never from Compose `LaunchedEffect`.
+- **FR-4**: `FlasherService` accepts explicit actions (`ACTION_START`, `ACTION_UPDATE_MODE`, `ACTION_STOP`) sent from `FlasherController` / `ViewModel`, never from Compose `LaunchedEffect`. `ACTION_UPDATE_MODE` preserves the running Auto-Off timer unless `EXTRA_AUTO_OFF_MS` is explicitly supplied.
 - **FR-5**: Notification shows current active mode, launches `MainActivity` when tapped (`PendingIntent.FLAG_IMMUTABLE`), and includes a working **Turn Off** action button (`ACTION_STOP`).
 - **FR-6**: Supports configurable auto-off timer and optional battery/thermal guard (pause/stop below configured battery % or thermal status `SEVERE`/`CRITICAL`).
 
@@ -60,8 +60,8 @@ flowchart TB
     subgraph UI["Presentation Layer"]
         MS["MainScreen / Compose UI"]
         VM["FlashViewModel"]
-        QS["Quick Settings Tile (Phase 3)"]
-        WD["Glance Widget (Phase 3)"]
+        QS["Quick Settings Tile"]
+        WD["Home Screen Widget\n(AppWidgetProvider)"]
     end
 
     subgraph Domain["State & Coordination"]
@@ -97,7 +97,7 @@ flowchart TB
     REPO --> WD
 ```
 
-### Target Package Layout
+### Shipped Package Layout (V2.0.0)
 ```text
 com.its7ire.flasher/
 ├── MainActivity.kt
@@ -106,25 +106,34 @@ com.its7ire.flasher/
 │   ├── torch/
 │   │   ├── TorchController.kt         # Interface
 │   │   ├── Camera2TorchController.kt  # Real impl (applicationContext, Mutex, TorchCallback)
-│   │   └── TorchHardwareState.kt      # Available | Unavailable | InUse | ThermalLimited | Error
-│   ├── audio/                         # Phase 3: Mic Sync (Spec 004)
-│   ├── morse/                         # Phase 3: MorseEncoder (Spec 005)
-│   └── prefs/                         # DataStore: theme, presets, timers, guards
+│   │   └── PatternEngine.kt           # Drift-compensated Strobe, Morse & Custom runner
+│   ├── audio/                         # Mic Sync (Spec 004): BeatDetector, MicSyncEngine, TorchCooldownGate
+│   ├── morse/                         # MorseEncoder (Spec 005)
+│   ├── sensor/                        # ShakeDetector, ShakeTriggerController
+│   └── prefs/                         # SharedPreferences + JSON: user prefs & saved presets
 ├── domain/
+│   ├── ColorUtils.kt                  # Kelvin/HSV/ARGB conversions
+│   ├── CustomPattern.kt               # Sequence codec & validation
 │   ├── FlashMode.kt                   # Sealed interface for all modes
-│   ├── FlasherState.kt                # Immutable UI/service state snapshot
+│   ├── FlasherContract.kt             # Actions, extras, channel ID, notification ID
+│   ├── FlasherController.kt           # Service-command interface
+│   ├── FlasherState.kt                # TorchHardwareState & FlasherState snapshot
 │   ├── FlasherStateRepository.kt      # Single source of truth StateFlow
-│   └── FlasherContract.kt             # Actions, extras, channel ID, notification ID
+│   ├── SavedPreset.kt                 # Preset model & repository interface
+│   ├── TapTempoCalculator.kt          # Tap interval -> Hz
+│   └── UserPreferences.kt             # Prefs model & interface
 ├── service/
-│   ├── FlasherService.kt              # Foreground service (SupervisorJob, START_NOT_STICKY)
-│   └── FlasherTileService.kt          # Phase 3: Quick Settings Tile
+│   ├── AndroidFlasherController.kt    # Dispatches explicit intent actions
+│   ├── FlasherService.kt              # Foreground service (specialUse|microphone, START_NOT_STICKY)
+│   └── FlasherTileService.kt          # Quick Settings Tile (with API 29+ subtitle)
 ├── ui/
 │   ├── theme/                         # Dark-first OLED + optional Light tokens
-│   ├── components/                    # Hero button, sliders, mode chips, banners
-│   ├── screen/                        # MainScreen, ScreenRgbScreen, SettingsSheet
+│   ├── components/                    # Hero button, control cards, lock banner, settings sheet
+│   ├── screen/                        # MainScreen, ScreenRgbOverlay, ScreenMorseOverlay, NightVisionOverlay
 │   └── viewmodel/
 │       └── FlashViewModel.kt
-└── widget/                            # Phase 3: Glance widget
+└── widget/
+    └── FlasherAppWidgetProvider.kt    # 1-tap Torch broadcast toggle, SOS & RGB shortcuts
 ```
 
 ### Manifest Snippet (Phase 1 — Option A)

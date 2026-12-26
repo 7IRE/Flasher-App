@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `002` |
-| **Status** | `Implemented (Phase 2 — Pending Visual Device Check)` |
+| **Status** | `Implemented (V2.0.0 — Pending Visual Device Check)` |
 | **Target Phase** | Phase 2 |
 | **Related Issues** | `UI-001` – `UI-008`, `ARCH-004` |
 | **Last Updated** | `2026-12-26` |
@@ -59,7 +59,7 @@ The V1.0 UI consists of 7 identical `160.dp` `GlowingPowerButton` widgets stacke
 │                 Tap to stop                 │
 │                                             │
 ├─────────────────────────────────────────────┤
-│  [Steady] [Strobe] [Morse] [RGB] [MicSync]  │  Scrollable Mode Chips
+│  [Steady] [Strobe] [Morse] [RGB] [Sound] [Seq] │  Auto-scrolling Mode Chips
 ├─────────────────────────────────────────────┤  (live switching while ON)
 │  ┌───────────────────────────────────────┐  │
 │  │  Strobe Controls                      │  │
@@ -83,26 +83,29 @@ The V1.0 UI consists of 7 identical `160.dp` `GlowingPowerButton` widgets stacke
    - Quick preset chips (`Slow 0.5Hz`, `Pulse 1Hz`, `Medium 2.5Hz`, `Fast 5Hz`, `Max 8Hz`).
    - **Tap Tempo** button (manual beat sync without Mic permission).
    - Duty-cycle slider (optional advanced toggle).
-   - **Photosensitive Warning**: Inline warning badge + one-time confirmation dialog before starting strobe `> 3 Hz`.
+   - **Slider behavior**: Drag previews Hz/duty locally and commits `ACTION_UPDATE_MODE` on `onValueChangeFinished` (no strobe flicker or auto-off reset while dragging).
+   - **Photosensitive Warning**: Static inline warning pill + one-time confirmation dialog before starting strobe `> 3 Hz`.
 3. **Morse** (Spec 005):
-   - Message text input + char counter + quick chips (`SOS`, `HELP`, saved messages).
-   - WPM speed slider (`5–25 WPM`), Loop toggle + pause delay.
-   - Output target (`Torch` / `Screen` / `Both`).
-   - Live dot/dash visual timeline highlighting active symbol.
+   - Message text input + char counter + quick chips (`SOS`, `HELP`, `CQ`, `OK`).
+   - WPM speed slider (`5–25 WPM`), Farnsworth spacing toggle, Loop toggle + pause delay.
+   - Output target (`Torch` / `Screen` / `Both`, wrapped cleanly via `FlowRow`).
+   - Live Morse preview + active character/symbol indicator, plus fullscreen max-brightness `ScreenMorseOverlay` (tap anywhere or Back to stop).
 4. **Screen RGB** (Spec 004):
-   - Color wheel / HSV sliders + Kelvin fill-light slider (`2000K–9000K`) + tint.
-   - Effect chips (`Solid`, `Breathing`, `Rainbow`, `Candle Flicker`, `Siren`, `Dual Split`, `Night Red`).
-   - **Launch Fullscreen Light** button (tap to hide/show HUD, swipe vertically for brightness).
+   - HSV sliders (derived directly from `screenRgbConfig` via `ColorUtils.argbToHsv()`) + Kelvin fill-light slider (`2000K–9000K`) + tint.
+   - Effect chips (`Solid`, `Breathing`, `Rainbow`, `Candle Flicker`, `Siren` with warning pill, `Dual Split`, `Night Red`).
+   - **Launch Fullscreen Light** button (`ScreenRgbOverlay`: `BackHandler`, `ControlLockBanner` when locked, brightness `%` readout, tap to hide/show HUD, swipe vertically for brightness, Sleep Fade on all effects).
 5. **Sound Sync / Mic Sync** (Spec 004):
-   - Clear privacy chip (*"On-device only • never recorded"*).
+   - Clear privacy badge (*"On-device RAM only • never recorded or sent"*).
    - Output target (`Torch` / `Screen RGB` / `Both`).
-   - Live animated audio level meter + beat trigger indicator.
-   - Sensitivity & threshold sliders, palette selector (`Neon`, `Bass Warm`, `Rainbow`, `Single Color`).
+   - Static `LISTENING` / `BEAT` status pill, live overall level meter + 3-band **Bass / Mid / High** energy bars.
+   - Sensitivity, threshold & smoothing sliders, palette selector (`Neon`, `Bass Warm`, `Rainbow`, `Single`).
+6. **Sequence** (Custom Pattern Sequencer):
+   - Step chip list (up to 32 ON/OFF steps, `50 ms – 10 s`), duration slider + quick chips (`100ms`, `250ms`, `500ms`, `1s`, `3s`, `5s`), `+ ON` / `+ OFF`, Reset, and Loop toggle.
 
 ### Additional UI Elements
-- **Control Lock (`🔒`)**: Locks touch inputs (hold 1.5s to unlock) to avoid accidental taps in pocket/party/camping.
-- **Settings Sheet (`⚙`)**: Theme mode (`Dark` / `Light` / `System`), Dynamic Color, Auto-off default, Battery & Thermal Guard thresholds, Hardware triggers (Shake / Volume-button toggle), Call/Notification Flash Alerts, Accessibility/Haptics, About & Privacy.
-- **Permission Banner**: Contextual inline card (shown only when `POST_NOTIFICATIONS` or `RECORD_AUDIO` is denied/needed), never blocking unrelated features.
+- **Control Lock (`🔒`)**: Locks touch inputs (hold 1.5s to unlock) across both `MainScreen` and fullscreen overlays (`ScreenRgbOverlay`, `NightVisionOverlay`). Volume buttons pass through normally while locked.
+- **Settings Sheet (`⚙`)**: Theme mode (`Dark OLED` / `Light` / `System`), Dynamic Color (API 31+), Haptics, Hardware Triggers (Shake / Volume-button toggle, foreground-only, default OFF), Battery Guard (`Off / 5% / 10% / 15% / 20%`), Reset Photosensitive Warning, Version (`V2.0.0`).
+- **Permission Banner**: Contextual inline card (shown only when `POST_NOTIFICATIONS` or `RECORD_AUDIO` is denied/needed, re-checked on `ON_RESUME`), never blocking unrelated features.
 - **Snackbar Host**: Displays real hardware errors (`Camera busy`, `No flash unit`, `Battery guard paused`).
 - **Responsive Layout**: On wide/landscape screens (`>= 600dp`), place the Hero Power Button on the left pane and the Mode Selector + Control Card on the right pane.
 

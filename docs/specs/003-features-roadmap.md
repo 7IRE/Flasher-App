@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `003` |
-| **Status** | `Approved` |
+| **Status** | `V2.0.0 Shipped (Phases 1–4 Complete)` |
 | **Target Phase** | Phases 1 – 4 |
 | **Related Issues** | All items in `issue.md` |
 | **Last Updated** | `2026-12-26` |
@@ -74,18 +74,29 @@ flowchart LR
 ---
 
 ### Phase 4 — Power-User Features, Release Hardening & CI
-- [x] **Home Screen Widget (`AppWidgetProvider`)** — 1-tap Torch / SOS / RGB widget (zero-dependency `RemoteViews`)
+- [x] **Home Screen Widget (`AppWidgetProvider`)** — 1-tap Torch broadcast toggle, SOS & RGB widget (zero-dependency `RemoteViews`)
 - [x] **Custom Pattern Sequencer** — define custom On/Off duration step sequences (50 ms–10 s, up to 32 steps, loop toggle)
 - [x] **Hardware Shortcut Triggers** — optional double-shake (foreground accelerometer) or volume-button toggle while app is open
 - [ ] **Incoming Call / Notification Flash Alerts** — documented as deferred opt-in spec [`006-call-notification-alerts.md`](./006-call-notification-alerts.md) to avoid adding sensitive permissions to the default app
 - [x] Enable R8 release optimization & shrinking with verified keep rules (`BUILD-002`)
-- [ ] Compose UI + integration test suite & TalkBack audit *(unit baseline complete: 45/45 passing)*
-- [x] GitHub Actions CI (`./gradlew assembleDebug testDebugUnitTest lintDebug`)
-- [x] Signed release checklist & Play Store `specialUse` / privacy declaration notes *(in `001` & `004` & `006`)*
+- [ ] Compose UI + integration test suite & TalkBack audit *(unit suite complete: 51/51 passing)*
+- [x] GitHub Actions CI (`./gradlew assembleDebug testDebugUnitTest lintDebug`, using `packages: "platform-tools"`)
+- [x] Signed release APK (`V2.0.0`, `versionCode = 2`, ~1.6 MB) & Play Store `specialUse` / privacy notes *(in `001`, `004`, `006`)*
 
 ---
 
-## 3. Intentional Non-Goals
+## 3. Post-V2.0.0 Backlog
+
+- [ ] Multi-API real-device verification matrix (`BUILD-003`: API 26, 33, 34+, flashless)
+- [ ] Compose UI tests & TalkBack walkthrough (`TEST-001`)
+- [ ] Morse UI extras: sidetone beep & haptic tick switches, Pause/Restart, inline highlighted preview
+- [ ] Screen RGB extras: optional Hex color input, OLED max-white heat/power hint
+- [ ] Saved Presets: inline rename action alongside save/apply/delete
+- [ ] Optional Call/Notification Flash Alerts flavor ([`006-call-notification-alerts.md`](./006-call-notification-alerts.md))
+
+---
+
+## 4. Intentional Non-Goals
 
 To keep Flasher fast, trustworthy, and lightweight, the following are **explicitly out of scope**:
 - User accounts, cloud sync, or backend servers
@@ -96,20 +107,20 @@ To keep Flasher fast, trustworthy, and lightweight, the following are **explicit
 
 ---
 
-## 4. Feature Priority Matrix
+## 5. Feature Priority Matrix
 
-| Feature | Priority | Phase | Extra Permission Required |
-| --- | --- | :---: | --- |
-| Reliable FGS Torch & Strobe | P0 | 1 | `POST_NOTIFICATIONS` (API 33+) |
-| Dark OLED + Light Toggle UI | P0 | 2 | None |
-| Strobe Hz, Tap Tempo, Auto-Off + Sleep Fade | P0 | 2 | None |
-| API 33+ Torch Brightness & Battery/Thermal Guard | P1 | 2 | None |
-| Night Vision Red-Light & Control Lock | P1 | 2 | None |
-| Configurable Morse Code + SOS | P1 | 3 | None |
-| Screen RGB + Photo Fill-Light + Dual Split | P1 | 3 | None |
-| Sync to Sound (Mic Sync) | P1 | 3 | `RECORD_AUDIO` (runtime, on demand) |
-| Quick Settings Tile, App Shortcuts, Saved Presets | P1 | 3 | None |
-| Home Screen Widget (Glance) | P2 | 4 | None |
-| Custom Pattern Sequencer | P2 | 4 | None |
-| Hardware Triggers (Shake / Volume) | P2 | 4 | None |
-| Call / Notification Flash Alerts | P3 | 4 | `READ_PHONE_STATE` / Notification Listener (opt-in) |
+| Feature | Priority | Phase | Status | Extra Permission Required |
+| --- | --- | :---: | :---: | --- |
+| Reliable FGS Torch & Strobe | P0 | 1 | ✅ V2.0.0 | `POST_NOTIFICATIONS` (API 33+, optional) |
+| Dark OLED + Light Toggle UI | P0 | 2 | ✅ V2.0.0 | None |
+| Strobe Hz, Tap Tempo, Auto-Off + Sleep Fade | P0 | 2 | ✅ V2.0.0 | None |
+| API 33+ Torch Brightness & Battery/Thermal Guard | P1 | 2 | ✅ V2.0.0 | None |
+| Night Vision Red-Light & Control Lock | P1 | 2 | ✅ V2.0.0 | None |
+| Configurable Morse Code + SOS | P1 | 3 | ✅ V2.0.0 | None |
+| Screen RGB + Photo Fill-Light + Dual Split | P1 | 3 | ✅ V2.0.0 | None |
+| Sync to Sound (Mic Sync) | P1 | 3 | ✅ V2.0.0 | `RECORD_AUDIO` (runtime, on demand) |
+| Quick Settings Tile, App Shortcuts, Saved Presets | P1 | 3 | ✅ V2.0.0 | None |
+| Home Screen Widget (`AppWidgetProvider`) | P2 | 4 | ✅ V2.0.0 | None |
+| Custom Pattern Sequencer | P2 | 4 | ✅ V2.0.0 | None |
+| Hardware Triggers (Shake / Volume) | P2 | 4 | ✅ V2.0.0 | None |
+| Call / Notification Flash Alerts | P3 | 4+ | 📝 Spec 006 | `READ_PHONE_STATE` / Notification Listener (opt-in) |

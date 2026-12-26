@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `005` |
-| **Status** | `Implemented (Phase 3 — Pending Device Check)` |
+| **Status** | `Implemented (V2.0.0 — Pending Device Check)` |
 | **Target Phase** | Phase 3 |
 | **Related Issues** | `TEST-001` |
 | **Last Updated** | `2026-12-26` |
@@ -50,13 +50,13 @@ Using the PARIS standard:
   - **Farnsworth Spacing** (optional toggle): lengthen inter-character and word gaps for easier human reading without slowing dots/dashes.
   - **Loop Mode**: `Once` or `Repeat` with configurable pause between repeats (`1s – 10s`, default `3s`).
   - **Output Target**: `Torch`, `Screen` (fullscreen white, amber, or red flash), or `Both`.
-  - **Feedback Extras** (both default OFF): subtle audio sidetone beep (`~700 Hz`) and/or gentle haptic pulse per symbol.
+  - **Feedback Extras** (model fields ready, UI toggles queued post-V2.0.0; both default OFF): subtle audio sidetone beep (`~700 Hz`) and/or gentle haptic pulse per symbol.
 - **MORSE-4 (Presets)**:
   - Built-in read-only presets: `SOS`, `HELP`, `CQ`, `OK`.
-  - User-saved custom messages (create, rename, delete) persisted locally via DataStore.
+  - User-saved custom messages (save, apply, delete; rename queued post-V2.0.0) persisted locally via `SharedPrefsPresetRepository` (JSON).
 - **MORSE-5 (Live Playback Feedback)**:
-  - Highlight the currently transmitting character and active `.` / `-` symbol.
-  - Show overall message progress (`char 3 / 11`), elapsed/estimated duration, and Play / Pause / Restart / Stop controls.
+  - Shows active transmitting character and symbol (`.` / `-`) inline and inside fullscreen max-brightness `ScreenMorseOverlay` (`FLAG_KEEP_SCREEN_ON`, `BackHandler`, tap anywhere to stop).
+  - *(Post-V2.0.0 polish: Pause/Restart buttons & highlighted character range in preview.)*
 - **MORSE-6 (Background Execution)**:
   - Playback runs inside `FlasherService` (`PatternEngine`) so torch Morse continues reliably with the screen off, with live notification progress and Stop action.
 
@@ -83,7 +83,7 @@ data class MorseConfig(
     val loop: Boolean = true,
     val loopPauseMs: Long = 3_000L,
     val target: OutputTarget = OutputTarget.TORCH,
-    val screenColorHex: Long = 0xFFFFFFFF,
+    val screenColorArgb: Int = 0xFFFFFFFF.toInt(),
     val audioSidetoneEnabled: Boolean = false,
     val hapticEnabled: Boolean = false
 )
