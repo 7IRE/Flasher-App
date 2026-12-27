@@ -91,6 +91,16 @@ class SharedPrefsPresetRepository(context: Context) : PresetRepository {
         return updated
     }
 
+    override fun rename(id: String, newName: String): List<SavedPreset> {
+        val trimmed = newName.trim().take(32)
+        if (trimmed.isEmpty()) return loadAll()
+        val updated = loadAll().map { preset ->
+            if (preset.id == id) preset.copy(name = trimmed) else preset
+        }
+        persist(updated)
+        return updated
+    }
+
     override fun delete(id: String): List<SavedPreset> {
         val updated = loadAll().filterNot { it.id == id }
         persist(updated)

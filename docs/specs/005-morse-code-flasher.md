@@ -53,7 +53,7 @@ Using the PARIS standard:
   - **Feedback Extras** (model fields ready, UI toggles queued post-V2.0.0; both default OFF): subtle audio sidetone beep (`~700 Hz`) and/or gentle haptic pulse per symbol.
 - **MORSE-4 (Presets)**:
   - Built-in read-only presets: `SOS`, `HELP`, `CQ`, `OK`.
-  - User-saved custom messages (save, apply, delete; rename queued post-V2.0.0) persisted locally via `SharedPrefsPresetRepository` (JSON).
+  - User-saved custom messages (save, apply, rename, delete — inline rename shipped in `V2.1.0`) persisted locally via `SharedPrefsPresetRepository` (JSON).
 - **MORSE-5 (Live Playback Feedback)**:
   - Shows active transmitting character and symbol (`.` / `-`) inline and inside fullscreen max-brightness `ScreenMorseOverlay` (`FLAG_KEEP_SCREEN_ON`, `BackHandler`, tap anywhere to stop).
   - *(Post-V2.0.0 polish: Pause/Restart buttons & highlighted character range in preview.)*

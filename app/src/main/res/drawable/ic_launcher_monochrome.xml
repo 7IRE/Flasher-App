@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Clean silhouette monochrome layer for Android 13+ themed icons (evenOdd cuts out power dot) -->
+    <group
+        android:pivotX="54"
+        android:pivotY="57"
+        android:rotation="45">
+        <path
+            android:pathData="M54,39 L54,27"
+            android:strokeWidth="4.2"
+            android:strokeColor="#FF000000"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M43,41 L36.5,30"
+            android:strokeWidth="3.8"
+            android:strokeColor="#FF000000"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M65,41 L71.5,30"
+            android:strokeWidth="3.8"
+            android:strokeColor="#FF000000"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M41.5,45 L66.5,45 L62,56.5 L46,56.5 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M51.5,59 L56.5,59 A5,5 0 0,1 61.5,64 L61.5,77 A5,5 0 0,1 56.5,82 L51.5,82 A5,5 0 0,1 46.5,77 L46.5,64 A5,5 0 0,1 51.5,59 Z M54,64.3 A2.7,2.7 0 1,0 54,69.7 A2.7,2.7 0 1,0 54,64.3 Z" />
+    </group>
+</vector>

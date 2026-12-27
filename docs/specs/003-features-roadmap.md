@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `003` |
-| **Status** | `V2.0.0 Shipped (Phases 1–4 Complete)` |
+| **Status** | `V2.1.0 Shipped (Interactive OLED Dial UI)` |
 | **Target Phase** | Phases 1 – 4 |
 | **Related Issues** | All items in `issue.md` |
 | **Last Updated** | `2026-12-26` |
@@ -79,7 +79,7 @@ flowchart LR
 - [x] **Hardware Shortcut Triggers** — optional double-shake (foreground accelerometer) or volume-button toggle while app is open
 - [ ] **Incoming Call / Notification Flash Alerts** — documented as deferred opt-in spec [`006-call-notification-alerts.md`](./006-call-notification-alerts.md) to avoid adding sensitive permissions to the default app
 - [x] Enable R8 release optimization & shrinking with verified keep rules (`BUILD-002`)
-- [ ] Compose UI + integration test suite & TalkBack audit *(unit suite complete: 51/51 passing)*
+- [ ] Compose UI + integration test suite & TalkBack audit *(unit suite complete: 58/58 passing)*
 - [x] GitHub Actions CI (`./gradlew assembleDebug testDebugUnitTest lintDebug`, using `packages: "platform-tools"`)
 - [x] Signed release APK (`V2.0.0`, `versionCode = 2`, ~1.6 MB) & Play Store `specialUse` / privacy notes *(in `001`, `004`, `006`)*
 
@@ -90,8 +90,8 @@ flowchart LR
 - [ ] Multi-API real-device verification matrix (`BUILD-003`: API 26, 33, 34+, flashless)
 - [ ] Compose UI tests & TalkBack walkthrough (`TEST-001`)
 - [ ] Morse UI extras: sidetone beep & haptic tick switches, Pause/Restart, inline highlighted preview
-- [ ] Screen RGB extras: optional Hex color input, OLED max-white heat/power hint
-- [ ] Saved Presets: inline rename action alongside save/apply/delete
+- [x] Screen RGB extras: optional Hex color input, OLED max-white heat/power hint *(V2.1 — [`007-interactive-dial-ui.md`](./007-interactive-dial-ui.md))*
+- [x] Saved Presets: inline rename action alongside save/apply/delete *(V2.1 — [`007-interactive-dial-ui.md`](./007-interactive-dial-ui.md))*
 - [ ] Optional Call/Notification Flash Alerts flavor ([`006-call-notification-alerts.md`](./006-call-notification-alerts.md))
 
 ---

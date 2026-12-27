@@ -44,6 +44,9 @@ class FlashViewModel(
     val pendingPhotosensitiveMode: StateFlow<FlashMode.Strobe?> =
         _pendingPhotosensitiveMode.asStateFlow()
 
+    private val _pendingSirenWarning = MutableStateFlow(false)
+    val pendingSirenWarning: StateFlow<Boolean> = _pendingSirenWarning.asStateFlow()
+
     fun handleShortcutAction(action: String?) {
         when (action) {
             FlasherContract.SHORTCUT_TORCH -> {
@@ -138,10 +141,13 @@ class FlashViewModel(
         }
     }
 
-    fun selectTab(tab: UiModeTab) {
+    fun selectTab(tab: UiModeTab, commitLiveModeSwitch: Boolean = true) {
         val current = uiState.value
         if (current.isControlLocked) return
         stateRepository.setSelectedTab(tab)
+
+        // Defer IPC while finger is actively dragging across the dial; commit on release or tap.
+        if (!commitLiveModeSwitch) return
 
         // Live-switch only between non-permission torch modes to avoid surprise mic prompts.
         if (current.isServiceRunning) {
@@ -274,10 +280,28 @@ class FlashViewModel(
 
     fun setScreenRgbFullscreen(active: Boolean) {
         if (!active && uiState.value.isControlLocked) return
-        stateRepository.setScreenRgbFullscreen(active)
-        if (active) {
-            stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
+        val isSoundModeContext = uiState.value.selectedTab == UiModeTab.MIC_SYNC ||
+            uiState.value.activeMode is FlashMode.MicSync
+        if (active &&
+            !isSoundModeContext &&
+            uiState.value.screenRgbConfig.effect == com.its7ire.flasher.domain.ScreenRgbEffect.SIREN &&
+            !uiState.value.userPrefs.photosensitiveWarningAccepted
+        ) {
+            _pendingSirenWarning.value = true
+            return
         }
+        stateRepository.setScreenRgbFullscreen(active)
+    }
+
+    fun confirmSirenWarning() {
+        _pendingSirenWarning.value = false
+        userPreferences.setPhotosensitiveWarningAccepted(true)
+        stateRepository.updateUserPrefs { it.copy(photosensitiveWarningAccepted = true) }
+        stateRepository.setScreenRgbFullscreen(true)
+    }
+
+    fun dismissSirenWarning() {
+        _pendingSirenWarning.value = false
     }
 
     fun setNightVisionActive(active: Boolean) {
@@ -340,6 +364,7 @@ class FlashViewModel(
 
     // --- Saved Presets ---
     fun saveCurrentAsPreset(name: String) {
+        if (uiState.value.isControlLocked) return
         val trimmed = name.trim().take(32)
         if (trimmed.isEmpty()) return
         val current = uiState.value
@@ -465,7 +490,15 @@ class FlashViewModel(
         }
     }
 
+    fun renamePreset(id: String, newName: String) {
+        if (uiState.value.isControlLocked) return
+        val trimmed = newName.trim().take(32)
+        if (trimmed.isEmpty()) return
+        stateRepository.setSavedPresets(presetRepository.rename(id, trimmed))
+    }
+
     fun deletePreset(id: String) {
+        if (uiState.value.isControlLocked) return
         stateRepository.setSavedPresets(presetRepository.delete(id))
     }
 

@@ -8,7 +8,7 @@ Thank you for contributing! Flasher follows a **Spec-Driven Development (SDD)** 
 
 1. **Pick an issue or backlog item** from [`issue.md`](./issue.md) or [`docs/specs/003-features-roadmap.md`](./docs/specs/003-features-roadmap.md).
 2. **Check or create a spec** in [`docs/specs/`](./docs/specs/). For new features not yet specified, copy [`docs/specs/_template.md`](./docs/specs/_template.md).
-3. **Branch from `master`** (tag `V0.0.1` preserves the legacy V1.0 baseline; `V2.0.0` marks the completed rework):
+3. **Branch from `master`** (tag `V0.0.1` preserves the legacy V1.0 baseline; `V2.0.0` marks the rework; `V2.1.0` ships the Interactive OLED Dial UI):
    - `feat/<short-name>` — new features
    - `fix/<short-name>` — bug fixes (reference ID, e.g., `fix/bug-003-scope-leak`)
    - `refactor/<short-name>` — internal cleanup/architecture
@@ -33,7 +33,7 @@ Thank you for contributing! Flasher follows a **Spec-Driven Development (SDD)** 
 - [ ] Follows coding guardrails in [`AGENTS.md`](./AGENTS.md)
 - [ ] No hardcoded UI strings, button hex colors, or dependency versions
 - [ ] No `.idea/`, `.kotlin/`, `local.properties`, keystores, APKs, or `app/release/` outputs committed
-- [ ] Unit tests added/updated for new logic (currently 51 passing tests)
+- [ ] Unit tests added/updated for new logic (currently 58 passing tests)
 - [ ] Verified on a real device if touching `FlasherService`, `CameraManager`, `AudioRecord`, sensors, widgets, or screen brightness
 
 ---

@@ -16,6 +16,17 @@ class FakePresetRepository(
         return items.toList()
     }
 
+    override fun rename(id: String, newName: String): List<SavedPreset> {
+        val trimmed = newName.trim().take(32)
+        if (trimmed.isEmpty()) return items.toList()
+        for (i in items.indices) {
+            if (items[i].id == id) {
+                items[i] = items[i].copy(name = trimmed)
+            }
+        }
+        return items.toList()
+    }
+
     override fun delete(id: String): List<SavedPreset> {
         items.removeAll { it.id == id }
         return items.toList()

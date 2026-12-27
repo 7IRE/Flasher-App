@@ -119,6 +119,32 @@ object ColorUtils {
         return Triple(hue, sat, max)
     }
 
+    /**
+     * Parses `#RGB`, `#RRGGBB`, or `#AARRGGBB` (leading `#` optional). Returns `null` if invalid.
+     */
+    fun parseHexColor(raw: String): Int? {
+        val cleaned = raw.trim().removePrefix("#").uppercase()
+        val expanded = when (cleaned.length) {
+            3 -> "FF${cleaned[0]}${cleaned[0]}${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}"
+            6 -> "FF$cleaned"
+            8 -> cleaned
+            else -> return null
+        }
+        return try {
+            val parsed = expanded.toLong(16)
+            parsed.toInt()
+        } catch (_: NumberFormatException) {
+            null
+        }
+    }
+
+    /**
+     * Formats an ARGB integer as `#RRGGBB` uppercase.
+     */
+    fun toHexString(argb: Int): String {
+        return "#%02X%02X%02X".format(red(argb), green(argb), blue(argb))
+    }
+
     fun packArgb(alpha: Int, red: Int, green: Int, blue: Int): Int {
         return ((alpha and 0xFF) shl 24) or
             ((red and 0xFF) shl 16) or

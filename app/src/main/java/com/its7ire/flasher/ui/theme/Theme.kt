@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import com.its7ire.flasher.domain.ThemeMode
 
-private val DarkOledColorScheme = darkColorScheme(
+private val TrueOledDarkColorScheme = darkColorScheme(
     primary = OledPrimary,
     onPrimary = OledOnPrimary,
     primaryContainer = OledPrimaryContainer,
@@ -20,10 +20,10 @@ private val DarkOledColorScheme = darkColorScheme(
     onSecondary = OledOnSecondary,
     secondaryContainer = OledSecondaryContainer,
     onSecondaryContainer = OledOnSecondaryContainer,
-    error = OledError,
-    onError = OledOnError,
-    errorContainer = OledErrorContainer,
-    onErrorContainer = OledOnErrorContainer,
+    error = OledWarning,
+    onError = OledOnWarning,
+    errorContainer = OledWarningContainer,
+    onErrorContainer = OledOnWarningContainer,
     background = OledBackground,
     onBackground = OledOnSurface,
     surface = OledSurface,
@@ -32,14 +32,14 @@ private val DarkOledColorScheme = darkColorScheme(
     onSurfaceVariant = OledOnSurfaceVariant,
     outline = OledOutline,
     outlineVariant = OledOutlineVariant,
-    surfaceContainerLowest = OledBackground,
+    surfaceContainerLowest = OledSurfaceContainerLowest,
     surfaceContainerLow = OledSurfaceContainerLow,
     surfaceContainer = OledSurfaceContainer,
     surfaceContainerHigh = OledSurfaceContainerHigh,
     surfaceContainerHighest = OledSurfaceContainerHighest
 )
 
-private val LightColorScheme = lightColorScheme(
+private val WarmStoneLightColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = LightOnPrimary,
     primaryContainer = LightPrimaryContainer,
@@ -48,10 +48,10 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = LightOnSecondary,
     secondaryContainer = LightSecondaryContainer,
     onSecondaryContainer = LightOnSecondaryContainer,
-    error = LightError,
-    onError = LightOnError,
-    errorContainer = LightErrorContainer,
-    onErrorContainer = LightOnErrorContainer,
+    error = LightWarning,
+    onError = LightOnWarning,
+    errorContainer = LightWarningContainer,
+    onErrorContainer = LightOnWarningContainer,
     background = LightBackground,
     onBackground = LightOnSurface,
     surface = LightSurface,
@@ -60,7 +60,7 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = LightOnSurfaceVariant,
     outline = LightOutline,
     outlineVariant = LightOutlineVariant,
-    surfaceContainerLowest = LightSurfaceContainer,
+    surfaceContainerLowest = LightSurfaceContainerLowest,
     surfaceContainerLow = LightSurfaceContainerLow,
     surfaceContainer = LightSurfaceContainer,
     surfaceContainerHigh = LightSurfaceContainerHigh,
@@ -84,8 +84,8 @@ fun AppTheme(
             val context = LocalContext.current
             if (useDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        useDark -> DarkOledColorScheme
-        else -> LightColorScheme
+        useDark -> TrueOledDarkColorScheme
+        else -> WarmStoneLightColorScheme
     }
 
     MaterialTheme(

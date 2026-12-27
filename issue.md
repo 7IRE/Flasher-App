@@ -1,6 +1,6 @@
 # Flasher — Issue Backlog & Legacy Audit
 
-This file tracks every verified issue discovered in **Flasher V1.0** (tagged [`V0.0.1`](https://github.com/7IRE/Flasher-App/releases/tag/V0.0.1), commit `4ab8c3b`) and resolved during the **V2.0.0** rework (tagged [`V2.0.0`](https://github.com/7IRE/Flasher-App/releases/tag/V2.0.0)).
+This file tracks every verified issue discovered in **Flasher V1.0** (tagged [`V0.0.1`](https://github.com/7IRE/Flasher-App/releases/tag/V0.0.1), commit `4ab8c3b`) and resolved during the **V2.0.0** rework (with the **V2.1.0** Interactive OLED Dial UI overhaul tracked in [`docs/specs/007-interactive-dial-ui.md`](./docs/specs/007-interactive-dial-ui.md)).
 
 Every rework task follows the Spec-Driven workflow documented in [`AGENTS.md`](./AGENTS.md): pick an issue below, review its linked spec in [`docs/specs/`](./docs/specs/), implement with tests, and check off the box in the same PR/commit.
 
@@ -14,7 +14,7 @@ Every rework task follows the Spec-Driven workflow documented in [`AGENTS.md`](.
 | UI, UX & Accessibility (`UI`) | 0 | 2 | 5 | 1 | 8 / 8 |
 | Architecture & Code Quality (`ARCH`) | 0 | 0 | 3 | 2 | 5 / 5 |
 | Build & Dependencies (`BUILD`) | 0 | 0 | 2 | 1 | 2 / 3 |
-| Testing (`TEST`) | 0 | 1 | 0 | 0 | 0 / 1 *(51 unit tests done; UI tests open)* |
+| Testing (`TEST`) | 0 | 1 | 0 | 0 | 0 / 1 *(58 unit tests done; UI tests open)* |
 | Repository Hygiene (`REPO`) | 0 | 0 | 1 | 1 | 2 / 2 |
 | **Total** | **3** | **9** | **13** | **6** | **29 / 31** |
 

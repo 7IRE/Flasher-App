@@ -8,6 +8,7 @@ import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.FlasherContract
 import com.its7ire.flasher.domain.FlasherStateRepository
 import com.its7ire.flasher.domain.PresetKind
+import com.its7ire.flasher.domain.ScreenRgbEffect
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.domain.UiModeTab
 import org.junit.Assert.assertEquals
@@ -279,5 +280,104 @@ class FlashViewModelTest {
 
         viewModel.dismissError()
         assertNull(viewModel.uiState.value.lastError)
+    }
+
+    @Test
+    fun renamePreset_updatesValidNameAndIgnoresBlank() {
+        val repo = FlasherStateRepository()
+        val presets = FakePresetRepository()
+        val viewModel = buildVm(repo, FakeFlasherController(), FakeUserPreferences(), presets)
+
+        viewModel.saveCurrentAsPreset("Original")
+        val id = viewModel.uiState.value.savedPresets.first().id
+
+        viewModel.renamePreset(id, "  Bike Commute  ")
+        assertEquals("Bike Commute", viewModel.uiState.value.savedPresets.first().name)
+
+        viewModel.renamePreset(id, "   ")
+        assertEquals("Bike Commute", viewModel.uiState.value.savedPresets.first().name)
+    }
+
+    @Test
+    fun sirenFullscreen_requiresPhotosensitiveWarningOnce() {
+        val repo = FlasherStateRepository()
+        val prefs = FakeUserPreferences()
+        val viewModel = buildVm(repo, FakeFlasherController(), prefs)
+
+        viewModel.selectTab(UiModeTab.SCREEN_RGB)
+        viewModel.updateScreenRgbConfig { it.copy(effect = ScreenRgbEffect.SIREN) }
+        viewModel.setScreenRgbFullscreen(true)
+
+        assertTrue(viewModel.pendingSirenWarning.value)
+        assertFalse(viewModel.uiState.value.isScreenRgbFullscreen)
+
+        viewModel.dismissSirenWarning()
+        assertFalse(viewModel.pendingSirenWarning.value)
+        assertFalse(viewModel.uiState.value.isScreenRgbFullscreen)
+
+        viewModel.setScreenRgbFullscreen(true)
+        assertTrue(viewModel.pendingSirenWarning.value)
+
+        viewModel.confirmSirenWarning()
+        assertFalse(viewModel.pendingSirenWarning.value)
+        assertTrue(prefs.stored.photosensitiveWarningAccepted)
+        assertTrue(viewModel.uiState.value.isScreenRgbFullscreen)
+        assertEquals(UiModeTab.SCREEN_RGB, viewModel.uiState.value.selectedTab)
+    }
+
+    @Test
+    fun fullscreenFromMicSync_preservesMicSyncTabAndSkipsSirenWarning() {
+        val repo = FlasherStateRepository()
+        val viewModel = buildVm(repo)
+
+        viewModel.selectTab(UiModeTab.MIC_SYNC)
+        viewModel.updateScreenRgbConfig { it.copy(effect = ScreenRgbEffect.SIREN) }
+        viewModel.setScreenRgbFullscreen(true)
+
+        assertFalse(viewModel.pendingSirenWarning.value)
+        assertTrue(viewModel.uiState.value.isScreenRgbFullscreen)
+        assertEquals(UiModeTab.MIC_SYNC, viewModel.uiState.value.selectedTab)
+
+        viewModel.setScreenRgbFullscreen(false)
+        assertFalse(viewModel.uiState.value.isScreenRgbFullscreen)
+        assertEquals(UiModeTab.MIC_SYNC, viewModel.uiState.value.selectedTab)
+    }
+
+    @Test
+    fun presetMutations_areBlockedWhenControlLocked() {
+        val repo = FlasherStateRepository()
+        val presets = FakePresetRepository()
+        val viewModel = buildVm(repo, FakeFlasherController(), FakeUserPreferences(), presets)
+
+        viewModel.saveCurrentAsPreset("Keep Me")
+        val id = viewModel.uiState.value.savedPresets.first().id
+
+        viewModel.setControlLocked(true)
+        viewModel.saveCurrentAsPreset("Should Fail")
+        viewModel.renamePreset(id, "Renamed")
+        viewModel.deletePreset(id)
+
+        assertEquals(1, viewModel.uiState.value.savedPresets.size)
+        assertEquals("Keep Me", viewModel.uiState.value.savedPresets.first().name)
+    }
+
+    @Test
+    fun selectTab_previewSkipsServiceIpcUntilCommitted() {
+        val repo = FlasherStateRepository()
+        val controller = FakeFlasherController()
+        val viewModel = buildVm(repo, controller)
+
+        repo.setServiceRunning(true)
+        repo.setActiveMode(FlashMode.Steady())
+
+        viewModel.selectTab(UiModeTab.STROBE, commitLiveModeSwitch = false)
+        assertEquals(UiModeTab.STROBE, viewModel.uiState.value.selectedTab)
+        assertTrue(controller.commands.isEmpty())
+
+        viewModel.selectTab(UiModeTab.STROBE, commitLiveModeSwitch = true)
+        assertEquals(
+            listOf(Command.UpdateMode(FlashMode.Strobe(frequencyHz = viewModel.uiState.value.selectedStrobeHz))),
+            controller.commands
+        )
     }
 }
