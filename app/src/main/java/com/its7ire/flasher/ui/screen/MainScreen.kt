@@ -597,19 +597,12 @@ internal fun MainScreenContent(
                     }
                 }
             } else {
-                // Flex portrait sizing: dial & sliders expand to fill tall screens with zero dead voids.
-                val dockEstimate = when (state.selectedTab) {
-                    UiModeTab.SCREEN_RGB, UiModeTab.SEQUENCE -> 174.dp
-                    UiModeTab.STEADY -> 114.dp
-                    else -> 126.dp
-                }
-                val readoutEstimate = if (
-                    (state.selectedTab == UiModeTab.STROBE && state.selectedStrobeHz > FlashMode.Strobe.PHOTOSENSITIVE_WARNING_HZ) ||
-                    (state.selectedTab == UiModeTab.SCREEN_RGB && state.screenRgbConfig.effect == ScreenRgbEffect.SIREN)
-                ) 104.dp else 78.dp
-                val presetsEstimate = 44.dp
-                val gapsEstimate = 28.dp
-                val availableCenterH = (containerMaxHeight - readoutEstimate - dockEstimate - presetsEstimate - gapsEstimate)
+                // Constant slot heights across all 6 modes so the center dial never jumps or resizes on tab change.
+                val readoutMinH = 96.dp
+                val dockMinH = 168.dp
+                val presetsEstimate = 42.dp
+                val gapsEstimate = 30.dp
+                val availableCenterH = (containerMaxHeight - readoutMinH - dockMinH - presetsEstimate - gapsEstimate)
                     .coerceAtLeast(180.dp)
                 val sliderTrackW = (containerMaxWidth * 0.10f).coerceIn(36.dp, 46.dp)
                 val sliderColW = maxOf(52.dp, sliderTrackW + 14.dp)
@@ -621,7 +614,7 @@ internal fun MainScreenContent(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ReadoutStrip(state = state, accentColor = dialAccent)
+                    ReadoutStrip(state = state, accentColor = dialAccent, minHeight = readoutMinH)
 
                     Box(
                         modifier = Modifier
@@ -660,6 +653,7 @@ internal fun MainScreenContent(
                         hasMicPermission = hasMicPermission,
                         enabled = controlsEnabled,
                         draftSeqDurationMs = draftSeqDurationMs,
+                        minHeight = dockMinH,
                         onSelectStrobePreset = onSelectStrobePreset,
                         onTapTempo = onTapTempo,
                         onUpdateMorseConfig = onUpdateMorseConfig,
@@ -808,7 +802,8 @@ private fun InstrumentTopBar(
 @Composable
 private fun ReadoutStrip(
     state: FlasherState,
-    accentColor: Color
+    accentColor: Color,
+    minHeight: Dp = 0.dp
 ) {
     val (title, badge, telemetry) = when (state.selectedTab) {
         UiModeTab.STEADY -> Triple(
@@ -871,6 +866,7 @@ private fun ReadoutStrip(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = minHeight)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
     ) {
         Row(
@@ -1071,7 +1067,6 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.cd_strength_slider),
                 enabled = enabled && state.supportsTorchStrength && state.hasFlashUnit,
                 accentColor = MaterialTheme.colorScheme.primary,
-                trackGradient = listOf(Color(0xFF4A2511), Color(0xFFFFB088), Color.White),
                 trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { onStrengthChange(it.roundToInt()) }
             )
@@ -1084,11 +1079,6 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.cd_frequency_slider),
                 enabled = enabled,
                 accentColor = if (state.selectedStrobeHz > 3f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                trackGradient = listOf(
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.error
-                ),
                 trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { onFrequencyPreviewChange((it * 10f).roundToInt() / 10f) },
                 onValueChangeFinished = onFrequencyCommit
@@ -1376,8 +1366,8 @@ private fun ModeBottomDock(
                 UiModeTab.STROBE -> {
                     FlexPillStrip(
                         items = FlashMode.strobePresets,
-                        minItemWidth = 62.dp,
-                        spacing = 8.dp
+                        minItemWidth = 54.dp,
+                        spacing = 6.dp
                     ) { preset, itemModifier ->
                         val selected = abs(state.selectedStrobeHz - preset.frequencyHz) < 0.08f
                         val text = if (preset.frequencyHz % 1f == 0f) {
@@ -1434,8 +1424,8 @@ private fun ModeBottomDock(
                     }
                     FlexPillStrip(
                         items = MorseEncoder.builtInPresets,
-                        minItemWidth = 68.dp,
-                        spacing = 8.dp
+                        minItemWidth = 58.dp,
+                        spacing = 6.dp
                     ) { (label, msg), itemModifier ->
                         DockPill(
                             text = label,
@@ -1525,8 +1515,8 @@ private fun ModeBottomDock(
 
                     FlexPillStrip(
                         items = ScreenRgbEffect.entries,
-                        minItemWidth = 86.dp,
-                        spacing = 8.dp
+                        minItemWidth = 76.dp,
+                        spacing = 6.dp
                     ) { effect, itemModifier ->
                         val label = when (effect) {
                             ScreenRgbEffect.SOLID -> stringResource(R.string.rgb_effect_solid)
@@ -1571,7 +1561,7 @@ private fun ModeBottomDock(
                 UiModeTab.MIC_SYNC -> {
                     FlexPillStrip(
                         items = OutputTarget.entries,
-                        minItemWidth = 76.dp,
+                        minItemWidth = 68.dp,
                         spacing = 8.dp
                     ) { target, itemModifier ->
                         val allowed = state.hasFlashUnit || target == OutputTarget.SCREEN
@@ -1692,27 +1682,44 @@ private fun SavedPresetsStrip(
     onApply: (SavedPreset) -> Unit,
     onOpenManager: () -> Unit
 ) {
-    // Combine Manage action + presets so the bar flex-fills 100% width with zero dead trailing gap.
-    val entries = remember(presets) { listOf<SavedPreset?>(null) + presets }
-    FlexPillStrip(
-        items = entries,
-        minItemWidth = 92.dp,
-        spacing = 8.dp
-    ) { item, itemModifier ->
-        if (item == null) {
-            DockActionPill(
-                text = stringResource(R.string.action_manage_presets),
-                icon = Icons.Filled.BookmarkAdd,
-                enabled = enabled,
-                onClick = onOpenManager,
-                modifier = itemModifier
-            )
-        } else {
+    // Keep Manage compact so presets (e.g. Bike 3Hz, SOS, Warm 3200K) flex-fill 100% width cleanly.
+    val manageCd = stringResource(R.string.action_manage_presets)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .size(38.dp)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .clip(CircleShape)
+                .semantics { contentDescription = manageCd }
+                .clickable(enabled = enabled, onClick = onOpenManager)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.BookmarkAdd,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        FlexPillStrip(
+            items = presets,
+            minItemWidth = 74.dp,
+            spacing = 6.dp,
+            modifier = Modifier.weight(1f)
+        ) { preset, itemModifier ->
             DockPill(
-                text = item.name,
+                text = preset.name,
                 selected = false,
                 enabled = enabled,
-                onClick = { onApply(item) },
+                onClick = { onApply(preset) },
                 modifier = itemModifier
             )
         }
@@ -1783,11 +1790,11 @@ private fun DockPill(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp)
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
