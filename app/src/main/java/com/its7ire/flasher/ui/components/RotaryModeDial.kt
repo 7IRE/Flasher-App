@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.its7ire.flasher.R
 import com.its7ire.flasher.domain.UiModeTab
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -101,12 +104,14 @@ fun RotaryModeDial(
     onSelectTab: (UiModeTab) -> Unit,
     onTogglePower: () -> Unit,
     modifier: Modifier = Modifier,
-    activeModeTab: UiModeTab? = null
+    activeModeTab: UiModeTab? = null,
+    onPreviewTab: (UiModeTab) -> Unit = onSelectTab
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val latestSelectedTab by rememberUpdatedState(selectedTab)
     val latestOnSelectTab by rememberUpdatedState(onSelectTab)
+    val latestOnPreviewTab by rememberUpdatedState(onPreviewTab)
     val animatedAccent by animateColorAsState(
         targetValue = accentColor,
         animationSpec = tween(durationMillis = 160),
@@ -121,17 +126,22 @@ fun RotaryModeDial(
     val activeSlot = dialSlots.firstOrNull { it.tab == selectedTab } ?: dialSlots.first()
     val runningSlot = activeModeTab?.let { tab -> dialSlots.firstOrNull { it.tab == tab } }
     val coroutineScope = rememberCoroutineScope()
-    val pointerAngle = remember { Animatable(activeSlot.angleDeg) }
+    // Synchronous float read strictly inside Canvas DrawScope so drags never recompose buttons/core.
+    var displayAngle by remember { mutableFloatStateOf(activeSlot.angleDeg) }
+    val snapAnim = remember { Animatable(activeSlot.angleDeg) }
     var isDragging by remember { mutableStateOf(false) }
 
-    // Smoothly spring to the active detent when switched by tap/preset/external state.
+    // Smoothly spring to the active detent when switched by tap/preset or after drag release.
     LaunchedEffect(activeSlot.angleDeg, isDragging) {
         if (!isDragging) {
-            val delta = ((activeSlot.angleDeg - pointerAngle.value) % 360f + 540f) % 360f - 180f
-            pointerAngle.animateTo(
-                targetValue = pointerAngle.value + delta,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)
-            )
+            val delta = ((activeSlot.angleDeg - displayAngle) % 360f + 540f) % 360f - 180f
+            snapAnim.snapTo(displayAngle)
+            snapAnim.animateTo(
+                targetValue = displayAngle + delta,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f)
+            ) {
+                displayAngle = value
+            }
         }
     }
     val glowStrength by animateFloatAsState(
@@ -181,45 +191,67 @@ fun RotaryModeDial(
                 if (!enabled) return@pointerInput
                 val cx = size.width / 2f
                 val cy = size.height / 2f
+                var lastFingerDeg = 0f
+
+                fun fingerAngle(x: Float, y: Float): Float {
+                    var deg = (atan2(x - cx, -(y - cy)) * (180.0 / PI)).toFloat()
+                    if (deg < 0f) deg += 360f
+                    return deg
+                }
+
+                fun shortestDelta(fromDeg: Float, toDeg: Float): Float {
+                    return ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
+                }
+
+                fun finishDrag() {
+                    if (!isDragging) return
+                    val safeIdx = lastDraggedSlot.coerceIn(0, dialSlots.lastIndex)
+                    val targetSlot = dialSlots[safeIdx]
+                    isDragging = false
+                    latestOnSelectTab(targetSlot.tab)
+                }
+
                 detectDragGestures(
                     onDragStart = { startOffset ->
                         if (hypot(startOffset.x - cx, startOffset.y - cy) < minDragRadiusPx) return@detectDragGestures
                         isDragging = true
-                        lastDraggedSlot = dialSlots.indexOfFirst { it.tab == latestSelectedTab }
-                        var deg = (atan2(startOffset.x - cx, -(startOffset.y - cy)) * (180.0 / PI)).toFloat()
-                        if (deg < 0f) deg += 360f
-                        val delta = ((deg - pointerAngle.value) % 360f + 540f) % 360f - 180f
-                        coroutineScope.launch {
-                            pointerAngle.snapTo(pointerAngle.value + delta)
-                        }
+                        coroutineScope.launch { snapAnim.stop() }
+                        lastFingerDeg = fingerAngle(startOffset.x, startOffset.y)
+                        lastDraggedSlot = dialSlots.indexOfFirst { it.tab == latestSelectedTab }.coerceAtLeast(0)
                     },
-                    onDragEnd = {
-                        if (!isDragging) return@detectDragGestures
-                        isDragging = false
-                    },
-                    onDragCancel = {
-                        if (!isDragging) return@detectDragGestures
-                        isDragging = false
-                    },
+                    onDragEnd = { finishDrag() },
+                    onDragCancel = { finishDrag() },
                     onDrag = { change, _ ->
                         val pos = change.position
-                        if (hypot(pos.x - cx, pos.y - cy) < minDragRadiusPx) return@detectDragGestures
-                        isDragging = true
-                        change.consume()
-                        var deg = (atan2(pos.x - cx, -(pos.y - cy)) * (180.0 / PI)).toFloat()
-                        if (deg < 0f) deg += 360f
-                        // Continuous 1:1 rotation with shortest-delta accumulation (zero jump across 0°/360°).
-                        val delta = ((deg - pointerAngle.value) % 360f + 540f) % 360f - 180f
-                        coroutineScope.launch {
-                            pointerAngle.snapTo(pointerAngle.value + delta)
+                        if (!isDragging) {
+                            if (hypot(pos.x - cx, pos.y - cy) < minDragRadiusPx) return@detectDragGestures
+                            isDragging = true
+                            coroutineScope.launch { snapAnim.stop() }
+                            lastFingerDeg = fingerAngle(pos.x, pos.y)
+                            lastDraggedSlot = dialSlots.indexOfFirst { it.tab == latestSelectedTab }.coerceAtLeast(0)
                         }
-                        val idx = ((deg / 60f).roundToInt()) % dialSlots.size
-                        if (idx != lastDraggedSlot) {
-                            lastDraggedSlot = idx
-                            if (hapticsEnabled) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (hypot(pos.x - cx, pos.y - cy) < minDragRadiusPx * 0.75f) return@detectDragGestures
+                        change.consume()
+
+                        // Relative 1:1 rotation directly into draw-phase float (zero coroutine allocation!).
+                        val deg = fingerAngle(pos.x, pos.y)
+                        val stepDelta = shortestDelta(lastFingerDeg, deg)
+                        lastFingerDeg = deg
+                        displayAngle += stepDelta
+
+                        // 8° hysteresis dead-zone around 60° boundaries (switch only once >38° past center).
+                        val currentSlotDeg = dialSlots[lastDraggedSlot].angleDeg
+                        val offsetFromSlot = shortestDelta(currentSlotDeg, displayAngle)
+                        if (abs(offsetFromSlot) >= 38f) {
+                            val norm = ((displayAngle % 360f) + 360f) % 360f
+                            val nextIdx = ((norm / 60f).roundToInt()) % dialSlots.size
+                            if (nextIdx != lastDraggedSlot) {
+                                lastDraggedSlot = nextIdx
+                                if (hapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                latestOnPreviewTab(dialSlots[nextIdx].tab)
                             }
-                            latestOnSelectTab(dialSlots[idx].tab)
                         }
                     }
                 )
@@ -295,7 +327,7 @@ fun RotaryModeDial(
             )
 
             // Rotating knurled tick marks around outer bezel for tactile feedback while dragging.
-            val currentAngle = pointerAngle.value
+            val currentAngle = displayAngle
             val tickOuter = radius - 3.dp.toPx()
             val tickCount = 24
             for (i in 0 until tickCount) {
@@ -347,18 +379,42 @@ fun RotaryModeDial(
             val dx = (cos(rad) * orbitRadiusPx).roundToInt()
             val dy = (sin(rad) * orbitRadiusPx).roundToInt()
             val isSelected = slot.tab == selectedTab
+            val buttonScale by animateFloatAsState(
+                targetValue = if (isSelected) 1.09f else 1.0f,
+                animationSpec = spring(dampingRatio = 0.7f, stiffness = 450f),
+                label = "DialSlotScale"
+            )
+            val slotBorderColor by animateColorAsState(
+                targetValue = if (isSelected) animatedAccent else surfaceBezelBorder,
+                animationSpec = tween(durationMillis = 150),
+                label = "DialSlotBorder"
+            )
+            val slotBgColor by animateColorAsState(
+                targetValue = if (isSelected) buttonActiveBg else buttonInactiveBg,
+                animationSpec = tween(durationMillis = 150),
+                label = "DialSlotBg"
+            )
+            val slotIconTint by animateColorAsState(
+                targetValue = if (isSelected) animatedAccent else inactiveIconTint,
+                animationSpec = tween(durationMillis = 150),
+                label = "DialSlotTint"
+            )
             val label = stringResource(slot.labelRes)
             val stateDesc = stringResource(if (isSelected) R.string.state_selected else R.string.state_not_selected)
 
             Box(
                 modifier = Modifier
                     .offset { IntOffset(dx, dy) }
+                    .graphicsLayer {
+                        scaleX = buttonScale
+                        scaleY = buttonScale
+                    }
                     .size(buttonSize)
                     .clip(CircleShape)
-                    .background(if (isSelected) buttonActiveBg else buttonInactiveBg)
+                    .background(slotBgColor)
                     .border(
                         width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) animatedAccent else surfaceBezelBorder,
+                        color = slotBorderColor,
                         shape = CircleShape
                     )
                     .semantics {
@@ -380,7 +436,7 @@ fun RotaryModeDial(
                 Icon(
                     imageVector = slot.icon,
                     contentDescription = null,
-                    tint = if (isSelected) animatedAccent else inactiveIconTint,
+                    tint = slotIconTint,
                     modifier = Modifier.size(buttonSize * 0.48f)
                 )
             }

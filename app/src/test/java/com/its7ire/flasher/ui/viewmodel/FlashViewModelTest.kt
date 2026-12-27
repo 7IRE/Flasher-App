@@ -360,4 +360,24 @@ class FlashViewModelTest {
         assertEquals(1, viewModel.uiState.value.savedPresets.size)
         assertEquals("Keep Me", viewModel.uiState.value.savedPresets.first().name)
     }
+
+    @Test
+    fun selectTab_previewSkipsServiceIpcUntilCommitted() {
+        val repo = FlasherStateRepository()
+        val controller = FakeFlasherController()
+        val viewModel = buildVm(repo, controller)
+
+        repo.setServiceRunning(true)
+        repo.setActiveMode(FlashMode.Steady())
+
+        viewModel.selectTab(UiModeTab.STROBE, commitLiveModeSwitch = false)
+        assertEquals(UiModeTab.STROBE, viewModel.uiState.value.selectedTab)
+        assertTrue(controller.commands.isEmpty())
+
+        viewModel.selectTab(UiModeTab.STROBE, commitLiveModeSwitch = true)
+        assertEquals(
+            listOf(Command.UpdateMode(FlashMode.Strobe(frequencyHz = viewModel.uiState.value.selectedStrobeHz))),
+            controller.commands
+        )
+    }
 }

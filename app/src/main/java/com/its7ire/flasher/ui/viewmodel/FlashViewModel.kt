@@ -141,10 +141,13 @@ class FlashViewModel(
         }
     }
 
-    fun selectTab(tab: UiModeTab) {
+    fun selectTab(tab: UiModeTab, commitLiveModeSwitch: Boolean = true) {
         val current = uiState.value
         if (current.isControlLocked) return
         stateRepository.setSelectedTab(tab)
+
+        // Defer IPC while finger is actively dragging across the dial; commit on release or tap.
+        if (!commitLiveModeSwitch) return
 
         // Live-switch only between non-permission torch modes to avoid surprise mic prompts.
         if (current.isServiceRunning) {

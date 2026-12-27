@@ -6,6 +6,14 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -238,7 +246,8 @@ fun MainScreen(
             }
             viewModel.togglePower()
         },
-        onSelectTab = viewModel::selectTab,
+        onSelectTab = { tab -> viewModel.selectTab(tab, commitLiveModeSwitch = true) },
+        onPreviewTab = { tab -> viewModel.selectTab(tab, commitLiveModeSwitch = false) },
         onStrengthChange = viewModel::setSteadyStrengthLevel,
         onFrequencyPreviewChange = viewModel::previewStrobeFrequency,
         onFrequencyCommit = viewModel::commitStrobeFrequency,
@@ -424,7 +433,8 @@ internal fun MainScreenContent(
     onOpenSoundOptions: () -> Unit,
     onOpenSequenceEdit: () -> Unit,
     onOpenPresetManager: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPreviewTab: (UiModeTab) -> Unit = onSelectTab
 ) {
     val controlsEnabled = !state.isControlLocked
 
@@ -434,7 +444,7 @@ internal fun MainScreenContent(
     } else {
         Color(state.screenRgbConfig.primaryColorArgb)
     }
-    val dialAccent = when (state.selectedTab) {
+    val rawDialAccent = when (state.selectedTab) {
         UiModeTab.SCREEN_RGB -> if (state.screenRgbConfig.effect == ScreenRgbEffect.NIGHT_RED) {
             NightVisionRed
         } else {
@@ -471,6 +481,12 @@ internal fun MainScreenContent(
         UiModeTab.SEQUENCE -> MaterialTheme.colorScheme.secondary
         UiModeTab.STEADY -> MaterialTheme.colorScheme.primary
     }
+    // Single coordinated animated accent shared across ReadoutStrip, sliders, and RotaryModeDial.
+    val dialAccent by animateColorAsState(
+        targetValue = rawDialAccent,
+        animationSpec = tween(durationMillis = 160),
+        label = "ScreenAccent"
+    )
 
     val secondaryHaloColor = if (
         state.selectedTab == UiModeTab.SCREEN_RGB &&
@@ -533,6 +549,7 @@ internal fun MainScreenContent(
                         draftSeqDurationMs = draftSeqDurationMs,
                         onDraftSeqDurationChange = onDraftSeqDurationChange,
                         onSelectTab = onSelectTab,
+                        onPreviewTab = onPreviewTab,
                         onTogglePower = onTogglePower,
                         onStrengthChange = onStrengthChange,
                         onAutoOffChange = onAutoOffChange,
@@ -633,6 +650,7 @@ internal fun MainScreenContent(
                             draftSeqDurationMs = draftSeqDurationMs,
                             onDraftSeqDurationChange = onDraftSeqDurationChange,
                             onSelectTab = onSelectTab,
+                            onPreviewTab = onPreviewTab,
                             onTogglePower = onTogglePower,
                             onStrengthChange = onStrengthChange,
                             onAutoOffChange = onAutoOffChange,
@@ -805,62 +823,6 @@ private fun ReadoutStrip(
     accentColor: Color,
     minHeight: Dp = 0.dp
 ) {
-    val (title, badge, telemetry) = when (state.selectedTab) {
-        UiModeTab.STEADY -> Triple(
-            stringResource(R.string.mode_steady),
-            stringResource(R.string.mode_badge_steady),
-            if (state.supportsTorchStrength) {
-                "Lvl ${state.steadyStrengthLevel}/${state.maxStrengthLevel}"
-            } else if (!state.hasFlashUnit) {
-                stringResource(R.string.status_unavailable)
-            } else {
-                "Single level LED"
-            }
-        )
-        UiModeTab.STROBE -> {
-            val m = FlashMode.Strobe(state.selectedStrobeHz, state.selectedStrobeDuty)
-            Triple(
-                stringResource(R.string.mode_strobe),
-                stringResource(R.string.mode_badge_strobe),
-                "${"%.1f".format(Locale.US, m.safeFrequencyHz)} Hz • ${m.bpm} BPM • ${(m.safeDutyCycle * 100).roundToInt()}%"
-            )
-        }
-        UiModeTab.MORSE -> {
-            val msg = state.morseConfig.message.ifBlank { "—" }
-            Triple(
-                stringResource(R.string.mode_morse),
-                stringResource(R.string.mode_badge_morse),
-                "${msg.take(10)} • ${state.morseConfig.wpm} WPM"
-            )
-        }
-        UiModeTab.SCREEN_RGB -> {
-            val info = if (state.screenRgbConfig.useKelvin) {
-                "${state.screenRgbConfig.kelvin.roundToInt()}K • ${state.screenRgbConfig.effect.name.lowercase().replaceFirstChar(Char::uppercase)}"
-            } else {
-                "${ColorUtils.toHexString(state.screenRgbConfig.primaryColorArgb)} • ${state.screenRgbConfig.effect.name.lowercase().replaceFirstChar(Char::uppercase)}"
-            }
-            Triple(
-                stringResource(R.string.mode_screen_rgb),
-                stringResource(R.string.mode_badge_rgb),
-                info
-            )
-        }
-        UiModeTab.MIC_SYNC -> Triple(
-            stringResource(R.string.mode_mic_sync),
-            stringResource(R.string.mode_badge_sound),
-            "RAM only • ${(state.micSyncConfig.sensitivity * 100).roundToInt()}% sens"
-        )
-        UiModeTab.SEQUENCE -> Triple(
-            stringResource(R.string.mode_sequence),
-            stringResource(R.string.mode_badge_seq),
-            "${state.customSteps.size} steps • ${if (state.customLoop) "Loop" else "Once"}"
-        )
-    }
-
-    val showWarning = (state.selectedTab == UiModeTab.STROBE &&
-        state.selectedStrobeHz > FlashMode.Strobe.PHOTOSENSITIVE_WARNING_HZ) ||
-        (state.selectedTab == UiModeTab.SCREEN_RGB && state.screenRgbConfig.effect == ScreenRgbEffect.SIREN)
-
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -876,62 +838,128 @@ private fun ReadoutStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            AnimatedContent(
+                targetState = state.selectedTab,
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(140)) togetherWith fadeOut(animationSpec = tween(90)) using
+                        SizeTransform(clip = false)
+                },
+                label = "ReadoutTransition",
+                modifier = Modifier.weight(1f)
+            ) { tab ->
+                val (title, badge, telemetry) = when (tab) {
+                    UiModeTab.STEADY -> Triple(
+                        stringResource(R.string.mode_steady),
+                        stringResource(R.string.mode_badge_steady),
+                        if (state.supportsTorchStrength) {
+                            "Lvl ${state.steadyStrengthLevel}/${state.maxStrengthLevel}"
+                        } else if (!state.hasFlashUnit) {
+                            stringResource(R.string.status_unavailable)
+                        } else {
+                            "Single level LED"
+                        }
+                    )
+                    UiModeTab.STROBE -> {
+                        val m = FlashMode.Strobe(state.selectedStrobeHz, state.selectedStrobeDuty)
+                        Triple(
+                            stringResource(R.string.mode_strobe),
+                            stringResource(R.string.mode_badge_strobe),
+                            "${"%.1f".format(Locale.US, m.safeFrequencyHz)} Hz • ${m.bpm} BPM • ${(m.safeDutyCycle * 100).roundToInt()}%"
+                        )
+                    }
+                    UiModeTab.MORSE -> {
+                        val msg = state.morseConfig.message.ifBlank { "—" }
+                        Triple(
+                            stringResource(R.string.mode_morse),
+                            stringResource(R.string.mode_badge_morse),
+                            "${msg.take(10)} • ${state.morseConfig.wpm} WPM"
+                        )
+                    }
+                    UiModeTab.SCREEN_RGB -> {
+                        val info = if (state.screenRgbConfig.useKelvin) {
+                            "${state.screenRgbConfig.kelvin.roundToInt()}K • ${state.screenRgbConfig.effect.name.lowercase().replaceFirstChar(Char::uppercase)}"
+                        } else {
+                            "${ColorUtils.toHexString(state.screenRgbConfig.primaryColorArgb)} • ${state.screenRgbConfig.effect.name.lowercase().replaceFirstChar(Char::uppercase)}"
+                        }
+                        Triple(
+                            stringResource(R.string.mode_screen_rgb),
+                            stringResource(R.string.mode_badge_rgb),
+                            info
+                        )
+                    }
+                    UiModeTab.MIC_SYNC -> Triple(
+                        stringResource(R.string.mode_mic_sync),
+                        stringResource(R.string.mode_badge_sound),
+                        "RAM only • ${(state.micSyncConfig.sensitivity * 100).roundToInt()}% sens"
+                    )
+                    UiModeTab.SEQUENCE -> Triple(
+                        stringResource(R.string.mode_sequence),
+                        stringResource(R.string.mode_badge_seq),
+                        "${state.customSteps.size} steps • ${if (state.customLoop) "Loop" else "Once"}"
+                    )
+                }
+
+                val showWarning = (tab == UiModeTab.STROBE &&
+                    state.selectedStrobeHz > FlashMode.Strobe.PHOTOSENSITIVE_WARNING_HZ) ||
+                    (tab == UiModeTab.SCREEN_RGB && state.screenRgbConfig.effect == ScreenRgbEffect.SIREN)
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = accentColor.copy(alpha = 0.18f)
+                        ) {
+                            Text(
+                                text = badge,
+                                style = NumericTextStyle,
+                                color = accentColor,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = telemetry,
+                        style = NumericLargeTextStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = accentColor.copy(alpha = 0.18f)
-                    ) {
-                        Text(
-                            text = badge,
-                            style = NumericTextStyle,
-                            color = accentColor,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = telemetry,
-                    style = NumericLargeTextStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (showWarning) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    if (showWarning) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = if (state.selectedTab == UiModeTab.STROBE) {
-                                    stringResource(R.string.strobe_warning_badge)
-                                } else {
-                                    stringResource(R.string.rgb_siren_warning_badge)
-                                },
-                                style = NumericTextStyle,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                maxLines = 1
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (tab == UiModeTab.STROBE) {
+                                        stringResource(R.string.strobe_warning_badge)
+                                    } else {
+                                        stringResource(R.string.rgb_siren_warning_badge)
+                                    },
+                                    style = NumericTextStyle,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -1006,7 +1034,8 @@ private fun CenterInstrumentRow(
     onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
     onCustomLoopChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    sliderTrackWidth: Dp = 36.dp
+    sliderTrackWidth: Dp = 36.dp,
+    onPreviewTab: (UiModeTab) -> Unit = onSelectTab
 ) {
     val rainbowGradient = remember {
         (0..6).map { i -> Color(ColorUtils.hsvToArgb((i * 60f) % 360f, 1f, 1f)) }
@@ -1053,8 +1082,16 @@ private fun CenterInstrumentRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // LEFT VERTICAL SLIDER (honest primary control per mode)
-        when (state.selectedTab) {
+        // LEFT VERTICAL SLIDER (honest primary control per mode, smooth crossfade on rotation)
+        AnimatedContent(
+            targetState = state.selectedTab,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(130)) togetherWith fadeOut(animationSpec = tween(80)) using
+                    SizeTransform(clip = false)
+            },
+            label = "LeftSliderTransition"
+        ) { tab ->
+            when (tab) {
             UiModeTab.STEADY -> VerticalInstrumentSlider(
                 value = if (state.supportsTorchStrength) state.steadyStrengthLevel.toFloat() else 2f,
                 valueRange = 1f..state.maxStrengthLevel.coerceAtLeast(2).toFloat(),
@@ -1172,6 +1209,7 @@ private fun CenterInstrumentRow(
                     onValueChange = onDraftSeqDurationChange
                 )
             }
+            }
         }
 
         // CENTER POLAR ROTARY DIAL + POWER CORE
@@ -1186,11 +1224,20 @@ private fun CenterInstrumentRow(
             enabled = enabled,
             hapticsEnabled = state.userPrefs.hapticsEnabled,
             onSelectTab = onSelectTab,
+            onPreviewTab = onPreviewTab,
             onTogglePower = onTogglePower
         )
 
-        // RIGHT VERTICAL SLIDER (honest secondary control per mode)
-        when (state.selectedTab) {
+        // RIGHT VERTICAL SLIDER (honest secondary control per mode, smooth crossfade on rotation)
+        AnimatedContent(
+            targetState = state.selectedTab,
+            transitionSpec = {
+                fadeIn(animationSpec = tween(130)) togetherWith fadeOut(animationSpec = tween(80)) using
+                    SizeTransform(clip = false)
+            },
+            label = "RightSliderTransition"
+        ) { tab ->
+            when (tab) {
             UiModeTab.STEADY -> {
                 val timerMin = (state.autoOffDurationMs ?: 0L) / 60_000L
                 VerticalInstrumentSlider(
@@ -1298,6 +1345,7 @@ private fun CenterInstrumentRow(
                 onValueChange = {}
             )
         }
+        }
     }
 }
 
@@ -1333,13 +1381,22 @@ private fun ModeBottomDock(
             .heightIn(min = minHeight)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
-        ) {
-            when (state.selectedTab) {
+        AnimatedContent(
+            targetState = state.selectedTab,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(150)) + scaleIn(initialScale = 0.985f, animationSpec = tween(150))) togetherWith
+                    fadeOut(animationSpec = tween(90)) using
+                    SizeTransform(clip = false)
+            },
+            label = "ModeDockTransition"
+        ) { tab ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+            ) {
+                when (tab) {
                 UiModeTab.STEADY -> {
                     Text(
                         text = if (state.supportsTorchStrength) {
@@ -1670,6 +1727,7 @@ private fun ModeBottomDock(
                         )
                     }
                 }
+            }
             }
         }
     }
