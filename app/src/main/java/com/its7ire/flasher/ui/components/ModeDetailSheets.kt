@@ -40,7 +40,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -317,13 +316,14 @@ fun SoundOptionsSheet(
 @Composable
 fun SequenceEditSheet(
     state: FlasherState,
+    draftDurationMs: Float,
+    onDraftDurationChange: (Float) -> Unit,
     onAddStep: (TimedStep) -> Unit,
     onRemoveStep: (Int) -> Unit,
     onResetSteps: () -> Unit,
     onLoopChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var draftDurationMs by remember { mutableFloatStateOf(250f) }
     val canAddMore = state.customSteps.size < CustomPattern.MAX_STEPS
     val roundedMs = ((draftDurationMs / 50f).roundToLong() * 50L).coerceIn(
         CustomPattern.MIN_STEP_DURATION_MS,
@@ -400,7 +400,7 @@ fun SequenceEditSheet(
             )
             Slider(
                 value = draftDurationMs,
-                onValueChange = { draftDurationMs = it },
+                onValueChange = onDraftDurationChange,
                 valueRange = CustomPattern.MIN_STEP_DURATION_MS.toFloat()..CustomPattern.MAX_STEP_DURATION_MS.toFloat(),
                 enabled = canAddMore
             )
@@ -413,7 +413,7 @@ fun SequenceEditSheet(
                     FilterChip(
                         selected = roundedMs == quickMs,
                         enabled = canAddMore,
-                        onClick = { draftDurationMs = quickMs.toFloat() },
+                        onClick = { onDraftDurationChange(quickMs.toFloat()) },
                         label = { Text(label) }
                     )
                 }

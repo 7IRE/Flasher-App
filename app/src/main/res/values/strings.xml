@@ -82,7 +82,6 @@
     <string name="rgb_tint_label">Tint (Green ↔ Magenta)</string>
     <string name="rgb_split_pos_label">Split position: %1$d%%</string>
     <string name="rgb_split_vertical">Vertical split</string>
-    <string name="rgb_launch_fullscreen">Open Fullscreen Light</string>
     <string name="rgb_brightness_readout">Brightness: %1$d%%</string>
     <string name="rgb_siren_warning_badge">Flashing effect</string>
     <string name="rgb_hud_hint">Tap to show/hide controls • Drag vertically for brightness</string>
@@ -112,7 +111,7 @@
     <string name="slider_sens">Sens</string>
     <string name="slider_thresh">Gate</string>
     <string name="slider_step">Step</string>
-    <string name="slider_loop">Loop</string>
+    <string name="slider_steps">Steps</string>
     <string name="slider_single_level">1 lvl</string>
 
     <string name="mode_badge_steady">LED</string>
@@ -126,6 +125,8 @@
     <string name="action_edit_color">Color Wheel</string>
     <string name="action_sound_options">Options</string>
     <string name="action_edit_steps">Edit Steps</string>
+    <string name="action_fullscreen">Fullscreen</string>
+    <string name="action_loop_state">Loop: %1$s</string>
     <string name="action_manage_presets">Manage</string>
     <string name="presets_apply_action">Use</string>
     <string name="cd_rename_preset">Rename preset %1$s</string>
@@ -148,7 +149,6 @@
     <string name="mic_palette_bass">Bass Warm</string>
     <string name="mic_palette_rainbow">Rainbow</string>
     <string name="mic_palette_single">Single</string>
-    <string name="mic_open_screen_rgb">Open Synced Screen RGB</string>
 
     <!-- Saved presets -->
     <string name="presets_title">Saved Presets</string>

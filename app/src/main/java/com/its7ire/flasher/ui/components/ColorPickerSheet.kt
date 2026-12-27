@@ -34,7 +34,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -91,8 +94,15 @@ fun ColorPickerSheet(
     } else {
         config.primaryColorArgb
     }
-    var hexDraft by remember(targetArgb) { mutableStateOf(ColorUtils.toHexString(targetArgb)) }
-    val hexInvalid = hexDraft.isNotBlank() && ColorUtils.parseHexColor(hexDraft) == null
+    var hexDraft by remember { mutableStateOf(ColorUtils.toHexString(targetArgb)) }
+    var hexFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(targetArgb, hexFocused) {
+        if (!hexFocused) {
+            hexDraft = ColorUtils.toHexString(targetArgb)
+        }
+    }
+    val hexTrimmed = hexDraft.trim()
+    val hexInvalid = hexTrimmed.isNotEmpty() && hexTrimmed != "#" && ColorUtils.parseHexColor(hexTrimmed) == null
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -151,11 +161,16 @@ fun ColorPickerSheet(
 
             when (activeTab) {
                 0 -> {
-                    val hsv = remember(config.primaryColorArgb) { ColorUtils.argbToHsv(config.primaryColorArgb) }
+                    val computedHsv = remember(config.primaryColorArgb) { ColorUtils.argbToHsv(config.primaryColorArgb) }
+                    var lastHue by remember { mutableFloatStateOf(computedHsv.first) }
+                    LaunchedEffect(computedHsv) {
+                        if (computedHsv.second > 0.01f) lastHue = computedHsv.first
+                    }
                     HsvColorWheel(
-                        hue = hsv.first,
-                        saturation = hsv.second,
+                        hue = if (computedHsv.second > 0.01f) computedHsv.first else lastHue,
+                        saturation = computedHsv.second,
                         onPick = { h, s ->
+                            lastHue = h
                             val newArgb = ColorUtils.hsvToArgb(h, s, 1f)
                             onUpdateConfig { it.copy(useKelvin = false, primaryColorArgb = newArgb) }
                         }
@@ -165,15 +180,20 @@ fun ColorPickerSheet(
                         value = hexDraft,
                         onValueChange = { raw ->
                             hexDraft = raw.take(9)
-                            ColorUtils.parseHexColor(raw)?.let { parsed ->
-                                onUpdateConfig { it.copy(useKelvin = false, primaryColorArgb = parsed) }
+                            val cleaned = raw.trim().removePrefix("#")
+                            if (cleaned.length == 6 || cleaned.length == 8) {
+                                ColorUtils.parseHexColor(raw)?.let { parsed ->
+                                    onUpdateConfig { it.copy(useKelvin = false, primaryColorArgb = parsed) }
+                                }
                             }
                         },
                         label = { Text(stringResource(R.string.picker_hex_label)) },
                         isError = hexInvalid,
                         singleLine = true,
                         textStyle = NumericTextStyle,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { hexFocused = it.isFocused }
                     )
                 }
 
@@ -250,12 +270,17 @@ fun ColorPickerSheet(
                     }
 
                     val activeColor = if (editingSecondary) config.secondaryColorArgb else config.primaryColorArgb
-                    val hsv = remember(activeColor) { ColorUtils.argbToHsv(activeColor) }
+                    val computedHsv = remember(activeColor) { ColorUtils.argbToHsv(activeColor) }
+                    var lastSplitHue by remember(editingSecondary) { mutableFloatStateOf(computedHsv.first) }
+                    LaunchedEffect(computedHsv) {
+                        if (computedHsv.second > 0.01f) lastSplitHue = computedHsv.first
+                    }
                     HsvColorWheel(
-                        hue = hsv.first,
-                        saturation = hsv.second,
+                        hue = if (computedHsv.second > 0.01f) computedHsv.first else lastSplitHue,
+                        saturation = computedHsv.second,
                         wheelSize = 186.dp,
                         onPick = { h, s ->
+                            lastSplitHue = h
                             val newArgb = ColorUtils.hsvToArgb(h, s, 1f)
                             onUpdateConfig {
                                 if (editingSecondary) it.copy(secondaryColorArgb = newArgb)

@@ -304,6 +304,7 @@ class FlashViewModelTest {
         val prefs = FakeUserPreferences()
         val viewModel = buildVm(repo, FakeFlasherController(), prefs)
 
+        viewModel.selectTab(UiModeTab.SCREEN_RGB)
         viewModel.updateScreenRgbConfig { it.copy(effect = ScreenRgbEffect.SIREN) }
         viewModel.setScreenRgbFullscreen(true)
 
@@ -322,5 +323,41 @@ class FlashViewModelTest {
         assertTrue(prefs.stored.photosensitiveWarningAccepted)
         assertTrue(viewModel.uiState.value.isScreenRgbFullscreen)
         assertEquals(UiModeTab.SCREEN_RGB, viewModel.uiState.value.selectedTab)
+    }
+
+    @Test
+    fun fullscreenFromMicSync_preservesMicSyncTabAndSkipsSirenWarning() {
+        val repo = FlasherStateRepository()
+        val viewModel = buildVm(repo)
+
+        viewModel.selectTab(UiModeTab.MIC_SYNC)
+        viewModel.updateScreenRgbConfig { it.copy(effect = ScreenRgbEffect.SIREN) }
+        viewModel.setScreenRgbFullscreen(true)
+
+        assertFalse(viewModel.pendingSirenWarning.value)
+        assertTrue(viewModel.uiState.value.isScreenRgbFullscreen)
+        assertEquals(UiModeTab.MIC_SYNC, viewModel.uiState.value.selectedTab)
+
+        viewModel.setScreenRgbFullscreen(false)
+        assertFalse(viewModel.uiState.value.isScreenRgbFullscreen)
+        assertEquals(UiModeTab.MIC_SYNC, viewModel.uiState.value.selectedTab)
+    }
+
+    @Test
+    fun presetMutations_areBlockedWhenControlLocked() {
+        val repo = FlasherStateRepository()
+        val presets = FakePresetRepository()
+        val viewModel = buildVm(repo, FakeFlasherController(), FakeUserPreferences(), presets)
+
+        viewModel.saveCurrentAsPreset("Keep Me")
+        val id = viewModel.uiState.value.savedPresets.first().id
+
+        viewModel.setControlLocked(true)
+        viewModel.saveCurrentAsPreset("Should Fail")
+        viewModel.renamePreset(id, "Renamed")
+        viewModel.deletePreset(id)
+
+        assertEquals(1, viewModel.uiState.value.savedPresets.size)
+        assertEquals("Keep Me", viewModel.uiState.value.savedPresets.first().name)
     }
 }

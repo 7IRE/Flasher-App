@@ -23,9 +23,12 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +57,7 @@ import com.its7ire.flasher.domain.UiModeTab
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -92,10 +96,13 @@ fun RotaryModeDial(
     hapticsEnabled: Boolean,
     onSelectTab: (UiModeTab) -> Unit,
     onTogglePower: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeModeTab: UiModeTab? = null
 ) {
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
+    val latestSelectedTab by rememberUpdatedState(selectedTab)
+    val latestOnSelectTab by rememberUpdatedState(onSelectTab)
     val animatedAccent by animateColorAsState(
         targetValue = accentColor,
         animationSpec = tween(durationMillis = 160),
@@ -108,8 +115,15 @@ fun RotaryModeDial(
     )
 
     val activeSlot = dialSlots.firstOrNull { it.tab == selectedTab } ?: dialSlots.first()
+    val runningSlot = activeModeTab?.let { tab -> dialSlots.firstOrNull { it.tab == tab } }
+    // Keep shortest-path angular rotation so 300° <-> 0° steps 60° instead of spinning 300°.
+    var targetPointerAngle by remember { mutableFloatStateOf(activeSlot.angleDeg) }
+    LaunchedEffect(activeSlot.angleDeg) {
+        val delta = ((activeSlot.angleDeg - targetPointerAngle) % 360f + 540f) % 360f - 180f
+        targetPointerAngle += delta
+    }
     val animatedAngle by animateFloatAsState(
-        targetValue = activeSlot.angleDeg,
+        targetValue = targetPointerAngle,
         animationSpec = tween(durationMillis = 180),
         label = "DialPointerAngle"
     )
@@ -149,20 +163,25 @@ fun RotaryModeDial(
         MaterialTheme.colorScheme.onSurface
     }
 
+    val corePx = with(density) { coreSize.toPx() }
+    val minDragRadiusPx = (corePx / 2f) + with(density) { 4.dp.toPx() }
     var lastDraggedSlot by remember { mutableIntStateOf(dialSlots.indexOf(activeSlot)) }
 
     Box(
         modifier = modifier
             .size(dialSize)
-            .pointerInput(enabled, hapticsEnabled) {
+            .pointerInput(enabled, hapticsEnabled, minDragRadiusPx) {
                 if (!enabled) return@pointerInput
                 val cx = size.width / 2f
                 val cy = size.height / 2f
                 detectDragGestures(
-                    onDragStart = { lastDraggedSlot = dialSlots.indexOfFirst { it.tab == selectedTab } },
+                    onDragStart = {
+                        lastDraggedSlot = dialSlots.indexOfFirst { it.tab == latestSelectedTab }
+                    },
                     onDrag = { change, _ ->
-                        change.consume()
                         val pos = change.position
+                        if (hypot(pos.x - cx, pos.y - cy) < minDragRadiusPx) return@detectDragGestures
+                        change.consume()
                         var deg = (atan2(pos.x - cx, -(pos.y - cy)) * (180.0 / PI)).toFloat()
                         if (deg < 0f) deg += 360f
                         val idx = ((deg / 60f).roundToInt()) % dialSlots.size
@@ -171,7 +190,7 @@ fun RotaryModeDial(
                             if (hapticsEnabled) {
                                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
-                            onSelectTab(dialSlots[idx].tab)
+                            latestOnSelectTab(dialSlots[idx].tab)
                         }
                     }
                 )
@@ -340,7 +359,7 @@ fun RotaryModeDial(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (isOn) activeSlot.icon else Icons.Filled.PowerSettingsNew,
+                imageVector = if (isOn) (runningSlot?.icon ?: activeSlot.icon) else Icons.Filled.PowerSettingsNew,
                 contentDescription = null,
                 tint = powerIconTint,
                 modifier = Modifier.size(coreSize * 0.38f)

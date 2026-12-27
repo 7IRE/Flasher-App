@@ -27,7 +27,7 @@ The V2.0.0 stacked-card dashboard works reliably, but feels like a generic setti
 - Make the **entire center instrument halo, dial arc, and Power Core rim** glow live with the active RGB / Kelvin / Dual Split / Sound Sync / Night Red color.
 - Keep **system fonts** with tabular monospace numerals (`tnum`).
 - Distinct **Copper `#FF6B35`** + **Teal `#4FDBC8`** brand accents, with **Crimson `#FF3B30` (dark) / `#B3261E` (light) + icon + text** reserved for photosensitive warnings (`> 3 Hz` strobe and `Siren`).
-- Ship **Concept C (Flashlight Lens Core)** adaptive + monochrome + Play Store icons.
+- Ship **Concept T3 (Full Copper Torch)** adaptive + monochrome + Play Store icons.
 - Add `PRIVACY.md` + in-app Privacy/Safety section for Play Store compliance.
 
 ### Non-Goals
@@ -63,6 +63,6 @@ The V2.0.0 stacked-card dashboard works reliably, but feels like a generic setti
 - [x] Color Wheel, Swatches, Hex input, Kelvin fill, and Dual Split all update the live dial halo immediately.
 - [x] `Siren` and `> 3 Hz` Strobe both trigger distinct crimson warning badge + one-time confirmation dialog.
 - [x] Saved Presets support Save, Apply, **Rename**, and Delete.
-- [x] Concept C adaptive icon stays fully inside 66/108 safe zone with a clean silhouette `<monochrome>` layer.
+- [x] Concept T3 adaptive icon stays fully inside 66/108 safe zone with a clean silhouette `<monochrome>` layer.
 - [x] `PRIVACY.md` present and linked from Settings.
-- [x] Zero lint errors (`ObsoleteSdkInt` cleared by moving `mipmap-anydpi-v26` → `mipmap-anydpi`), all 55 unit tests pass, R8 release builds cleanly (1.53 MB).
+- [x] Zero lint errors (`ObsoleteSdkInt` cleared by moving `mipmap-anydpi-v26` → `mipmap-anydpi`), all 57 unit tests pass, R8 release builds cleanly (1.51 MB).

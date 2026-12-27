@@ -277,7 +277,10 @@ class FlashViewModel(
 
     fun setScreenRgbFullscreen(active: Boolean) {
         if (!active && uiState.value.isControlLocked) return
+        val isSoundModeContext = uiState.value.selectedTab == UiModeTab.MIC_SYNC ||
+            uiState.value.activeMode is FlashMode.MicSync
         if (active &&
+            !isSoundModeContext &&
             uiState.value.screenRgbConfig.effect == com.its7ire.flasher.domain.ScreenRgbEffect.SIREN &&
             !uiState.value.userPrefs.photosensitiveWarningAccepted
         ) {
@@ -285,9 +288,6 @@ class FlashViewModel(
             return
         }
         stateRepository.setScreenRgbFullscreen(active)
-        if (active) {
-            stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
-        }
     }
 
     fun confirmSirenWarning() {
@@ -295,7 +295,6 @@ class FlashViewModel(
         userPreferences.setPhotosensitiveWarningAccepted(true)
         stateRepository.updateUserPrefs { it.copy(photosensitiveWarningAccepted = true) }
         stateRepository.setScreenRgbFullscreen(true)
-        stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
     }
 
     fun dismissSirenWarning() {
@@ -362,6 +361,7 @@ class FlashViewModel(
 
     // --- Saved Presets ---
     fun saveCurrentAsPreset(name: String) {
+        if (uiState.value.isControlLocked) return
         val trimmed = name.trim().take(32)
         if (trimmed.isEmpty()) return
         val current = uiState.value
@@ -488,12 +488,14 @@ class FlashViewModel(
     }
 
     fun renamePreset(id: String, newName: String) {
+        if (uiState.value.isControlLocked) return
         val trimmed = newName.trim().take(32)
         if (trimmed.isEmpty()) return
         stateRepository.setSavedPresets(presetRepository.rename(id, trimmed))
     }
 
     fun deletePreset(id: String) {
+        if (uiState.value.isControlLocked) return
         stateRepository.setSavedPresets(presetRepository.delete(id))
     }
 

@@ -1,82 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer anodized reflector housing rings (strictly inside 66/108 safe zone: d=58) -->
-    <path
-        android:fillColor="#FF0F0F0F"
-        android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FF2D2D2D" />
+    <!-- T3: Bold white angled torch + 3 beam rays strictly inside 66/108 safe zone -->
+    <group
+        android:pivotX="54"
+        android:pivotY="57"
+        android:rotation="45">
+        <!-- 3 radiating beam rays -->
+        <path
+            android:pathData="M54,39 L54,27"
+            android:strokeWidth="4.2"
+            android:strokeColor="#E6FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M43,41 L36.5,30"
+            android:strokeWidth="3.8"
+            android:strokeColor="#CCFFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M65,41 L71.5,30"
+            android:strokeWidth="3.8"
+            android:strokeColor="#CCFFFFFF"
+            android:strokeLineCap="round" />
 
-    <path
-        android:fillColor="#FF171717"
-        android:pathData="M54,30.5 A23.5,23.5 0 1,0 54,77.5 A23.5,23.5 0 1,0 54,30.5 Z"
-        android:strokeWidth="1.1"
-        android:strokeColor="#FF363636" />
+        <!-- Flared torch head -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M41.5,45 L66.5,45 L62,56.5 L46,56.5 Z" />
 
-    <path
-        android:fillColor="#FF1F1A17"
-        android:pathData="M54,35.8 A18.2,18.2 0 1,0 54,72.2 A18.2,18.2 0 1,0 54,35.8 Z"
-        android:strokeWidth="1.2"
-        android:strokeColor="#8CFF6B35" />
+        <!-- Rounded handle body -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M51.5,59 L56.5,59 A5,5 0 0,1 61.5,64 L61.5,77 A5,5 0 0,1 56.5,82 L51.5,82 A5,5 0 0,1 46.5,77 L46.5,64 A5,5 0 0,1 51.5,59 Z" />
 
-    <!-- Glowing copper-amber LED emitter core -->
-    <path android:pathData="M54,41 A13,13 0 1,0 54,67 A13,13 0 1,0 54,41 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="52"
-                android:centerY="51"
-                android:gradientRadius="15"
-                android:type="radial">
-                <item android:offset="0" android:color="#FFFFFFFF" />
-                <item android:offset="0.32" android:color="#FFFFD0B2" />
-                <item android:offset="0.72" android:color="#FFFF6B35" />
-                <item android:offset="1" android:color="#FFB83B0F" />
-            </gradient>
-        </aapt:attr>
-    </path>
-
-    <!-- Subtle glass reflection arc -->
-    <path
-        android:pathData="M45.8,48.2 A10.2,10.2 0 0,1 60.5,46.2"
-        android:strokeWidth="1.9"
-        android:strokeColor="#B3FFFFFF"
-        android:strokeLineCap="round" />
-
-    <!-- 6 precision index ticks around housing (teal mark at top) -->
-    <path
-        android:pathData="M54,22.4 L54,25.2"
-        android:strokeWidth="2.4"
-        android:strokeColor="#FF4FDBC8"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M81.3,38.2 L78.9,39.6"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FF555555"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M81.3,69.8 L78.9,68.4"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FF555555"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M54,85.6 L54,82.8"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FF555555"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M26.7,69.8 L29.1,68.4"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FF555555"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M26.7,38.2 L29.1,39.6"
-        android:strokeWidth="1.6"
-        android:strokeColor="#FF555555"
-        android:strokeLineCap="round" />
+        <!-- Copper cutout power dot -->
+        <path
+            android:fillColor="#FFD94A16"
+            android:pathData="M54,64.3 A2.7,2.7 0 1,0 54,69.7 A2.7,2.7 0 1,0 54,64.3 Z" />
+    </group>
 </vector>
