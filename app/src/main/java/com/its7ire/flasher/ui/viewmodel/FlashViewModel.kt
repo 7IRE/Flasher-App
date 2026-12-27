@@ -44,6 +44,9 @@ class FlashViewModel(
     val pendingPhotosensitiveMode: StateFlow<FlashMode.Strobe?> =
         _pendingPhotosensitiveMode.asStateFlow()
 
+    private val _pendingSirenWarning = MutableStateFlow(false)
+    val pendingSirenWarning: StateFlow<Boolean> = _pendingSirenWarning.asStateFlow()
+
     fun handleShortcutAction(action: String?) {
         when (action) {
             FlasherContract.SHORTCUT_TORCH -> {
@@ -274,10 +277,29 @@ class FlashViewModel(
 
     fun setScreenRgbFullscreen(active: Boolean) {
         if (!active && uiState.value.isControlLocked) return
+        if (active &&
+            uiState.value.screenRgbConfig.effect == com.its7ire.flasher.domain.ScreenRgbEffect.SIREN &&
+            !uiState.value.userPrefs.photosensitiveWarningAccepted
+        ) {
+            _pendingSirenWarning.value = true
+            return
+        }
         stateRepository.setScreenRgbFullscreen(active)
         if (active) {
             stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
         }
+    }
+
+    fun confirmSirenWarning() {
+        _pendingSirenWarning.value = false
+        userPreferences.setPhotosensitiveWarningAccepted(true)
+        stateRepository.updateUserPrefs { it.copy(photosensitiveWarningAccepted = true) }
+        stateRepository.setScreenRgbFullscreen(true)
+        stateRepository.setSelectedTab(UiModeTab.SCREEN_RGB)
+    }
+
+    fun dismissSirenWarning() {
+        _pendingSirenWarning.value = false
     }
 
     fun setNightVisionActive(active: Boolean) {
@@ -463,6 +485,12 @@ class FlashViewModel(
                 dispatchMode(FlashMode.Custom(steps = steps, loop = preset.customLoop))
             }
         }
+    }
+
+    fun renamePreset(id: String, newName: String) {
+        val trimmed = newName.trim().take(32)
+        if (trimmed.isEmpty()) return
+        stateRepository.setSavedPresets(presetRepository.rename(id, trimmed))
     }
 
     fun deletePreset(id: String) {

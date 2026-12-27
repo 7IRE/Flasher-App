@@ -42,5 +42,6 @@ enum class PresetKind {
 interface PresetRepository {
     fun loadAll(): List<SavedPreset>
     fun save(preset: SavedPreset): List<SavedPreset>
+    fun rename(id: String, newName: String): List<SavedPreset>
     fun delete(id: String): List<SavedPreset>
 }

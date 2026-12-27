@@ -1,0 +1,350 @@
+package com.its7ire.flasher.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Sos
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.its7ire.flasher.R
+import com.its7ire.flasher.domain.UiModeTab
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private data class DialSlot(
+    val tab: UiModeTab,
+    val angleDeg: Float,
+    val icon: ImageVector,
+    val labelRes: Int
+)
+
+private val dialSlots = listOf(
+    DialSlot(UiModeTab.STROBE, 0f, Icons.Filled.Bolt, R.string.mode_strobe),
+    DialSlot(UiModeTab.MORSE, 60f, Icons.Filled.Sos, R.string.mode_morse),
+    DialSlot(UiModeTab.SCREEN_RGB, 120f, Icons.Filled.Palette, R.string.mode_screen_rgb),
+    DialSlot(UiModeTab.MIC_SYNC, 180f, Icons.Filled.GraphicEq, R.string.mode_mic_sync),
+    DialSlot(UiModeTab.SEQUENCE, 240f, Icons.Filled.Tune, R.string.mode_sequence),
+    DialSlot(UiModeTab.STEADY, 300f, Icons.Filled.FlashlightOn, R.string.mode_steady)
+)
+
+/**
+ * Responsive polar-coordinate 6-mode rotary dial with:
+ * - Icon-only mode buttons (full accessibility descriptions)
+ * - Live dynamic radial glow halo & bezel rim (shifts color live in RGB / Kelvin / Dual Split / Mic Sync)
+ * - Drag-to-rotate with haptic detents
+ * - Always-visible pulsing Center Power Core
+ */
+@Composable
+fun RotaryModeDial(
+    selectedTab: UiModeTab,
+    isOn: Boolean,
+    isPulsingLit: Boolean,
+    accentColor: Color,
+    secondaryHaloColor: Color?,
+    dialSize: Dp,
+    enabled: Boolean,
+    hapticsEnabled: Boolean,
+    onSelectTab: (UiModeTab) -> Unit,
+    onTogglePower: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val animatedAccent by animateColorAsState(
+        targetValue = accentColor,
+        animationSpec = tween(durationMillis = 160),
+        label = "DialAccent"
+    )
+    val animatedSecondary by animateColorAsState(
+        targetValue = secondaryHaloColor ?: accentColor,
+        animationSpec = tween(durationMillis = 160),
+        label = "DialSecondary"
+    )
+
+    val activeSlot = dialSlots.firstOrNull { it.tab == selectedTab } ?: dialSlots.first()
+    val animatedAngle by animateFloatAsState(
+        targetValue = activeSlot.angleDeg,
+        animationSpec = tween(durationMillis = 180),
+        label = "DialPointerAngle"
+    )
+    val glowStrength by animateFloatAsState(
+        targetValue = when {
+            secondaryHaloColor != null -> 0.85f
+            isOn && isPulsingLit -> 1f
+            isOn -> 0.45f
+            selectedTab == UiModeTab.SCREEN_RGB -> 0.7f
+            else -> 0.18f
+        },
+        animationSpec = tween(durationMillis = if (isOn) 130 else 260),
+        label = "DialGlow"
+    )
+
+    val dialPx = with(density) { dialSize.toPx() }
+    val buttonSize = (dialSize * 0.205f).coerceIn(40.dp, 48.dp)
+    val buttonPx = with(density) { buttonSize.toPx() }
+    val coreSize = (dialSize * 0.37f).coerceIn(72.dp, 96.dp)
+    val orbitRadiusPx = (dialPx / 2f) - (buttonPx / 2f) - with(density) { 6.dp.toPx() }
+
+    val surfaceBezel = MaterialTheme.colorScheme.surfaceContainerLow
+    val surfaceBezelBorder = MaterialTheme.colorScheme.outlineVariant
+    val buttonInactiveBg = MaterialTheme.colorScheme.surfaceContainer
+    val buttonActiveBg = animatedAccent.copy(alpha = 0.2f)
+    val inactiveIconTint = MaterialTheme.colorScheme.onSurfaceVariant
+    val powerCoreBg = if (isOn) {
+        animatedAccent
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val powerIconTint = if (isOn) {
+        // Choose crisp dark or light icon depending on luminance of active color.
+        val lum = 0.299f * animatedAccent.red + 0.587f * animatedAccent.green + 0.114f * animatedAccent.blue
+        if (lum > 0.55f) Color(0xFF121212) else Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    var lastDraggedSlot by remember { mutableIntStateOf(dialSlots.indexOf(activeSlot)) }
+
+    Box(
+        modifier = modifier
+            .size(dialSize)
+            .pointerInput(enabled, hapticsEnabled) {
+                if (!enabled) return@pointerInput
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                detectDragGestures(
+                    onDragStart = { lastDraggedSlot = dialSlots.indexOfFirst { it.tab == selectedTab } },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        val pos = change.position
+                        var deg = (atan2(pos.x - cx, -(pos.y - cy)) * (180.0 / PI)).toFloat()
+                        if (deg < 0f) deg += 360f
+                        val idx = ((deg / 60f).roundToInt()) % dialSlots.size
+                        if (idx != lastDraggedSlot) {
+                            lastDraggedSlot = idx
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelectTab(dialSlots[idx].tab)
+                        }
+                    }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        // Ambient radial halo + machined bezel + sweeping glowing arc.
+        Canvas(modifier = Modifier.size(dialSize)) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension / 2f
+
+            // Dynamic full-instrument color halo (dual-split when secondaryHaloColor is set).
+            if (secondaryHaloColor != null) {
+                drawArc(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            animatedAccent.copy(alpha = 0.42f * glowStrength),
+                            animatedAccent.copy(alpha = 0.08f * glowStrength),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = radius * 1.12f
+                    ),
+                    startAngle = 90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(center.x - radius * 1.1f, center.y - radius * 1.1f),
+                    size = Size(radius * 2.2f, radius * 2.2f)
+                )
+                drawArc(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            animatedSecondary.copy(alpha = 0.42f * glowStrength),
+                            animatedSecondary.copy(alpha = 0.08f * glowStrength),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = radius * 1.12f
+                    ),
+                    startAngle = -90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(center.x - radius * 1.1f, center.y - radius * 1.1f),
+                    size = Size(radius * 2.2f, radius * 2.2f)
+                )
+            } else {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            animatedAccent.copy(alpha = 0.42f * glowStrength),
+                            animatedAccent.copy(alpha = 0.10f * glowStrength),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = radius * 1.14f
+                    ),
+                    radius = radius * 1.14f,
+                    center = center
+                )
+            }
+
+            // Machined outer bezel ring.
+            drawCircle(
+                color = surfaceBezel,
+                radius = radius - 1.dp.toPx(),
+                center = center
+            )
+            drawCircle(
+                color = surfaceBezelBorder,
+                radius = radius - 1.dp.toPx(),
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+
+            // Active glowing arc highlighting the inner ring near the selected mode.
+            val innerRingR = (coreSize.toPx() / 2f) + 9.dp.toPx()
+            drawCircle(
+                color = surfaceBezelBorder.copy(alpha = 0.6f),
+                radius = innerRingR,
+                center = center,
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawArc(
+                color = animatedAccent.copy(alpha = if (isOn) 1f else 0.78f),
+                startAngle = animatedAngle - 90f - 28f,
+                sweepAngle = 56f,
+                useCenter = false,
+                topLeft = Offset(center.x - innerRingR, center.y - innerRingR),
+                size = Size(innerRingR * 2f, innerRingR * 2f),
+                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+
+        // 6 icon-only mode buttons placed with exact polar coordinates.
+        dialSlots.forEach { slot ->
+            val rad = (slot.angleDeg - 90f) * (PI / 180.0)
+            val dx = (cos(rad) * orbitRadiusPx).roundToInt()
+            val dy = (sin(rad) * orbitRadiusPx).roundToInt()
+            val isSelected = slot.tab == selectedTab
+            val label = stringResource(slot.labelRes)
+            val stateDesc = stringResource(if (isSelected) R.string.state_selected else R.string.state_not_selected)
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(dx, dy) }
+                    .size(buttonSize)
+                    .clip(CircleShape)
+                    .background(if (isSelected) buttonActiveBg else buttonInactiveBg)
+                    .border(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) animatedAccent else surfaceBezelBorder,
+                        shape = CircleShape
+                    )
+                    .semantics {
+                        contentDescription = label
+                        stateDescription = stateDesc
+                    }
+                    .clickable(
+                        enabled = enabled,
+                        role = Role.Tab,
+                        onClick = {
+                            if (hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelectTab(slot.tab)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = slot.icon,
+                    contentDescription = null,
+                    tint = if (isSelected) animatedAccent else inactiveIconTint,
+                    modifier = Modifier.size(buttonSize * 0.48f)
+                )
+            }
+        }
+
+        // Always-visible Center Power Core.
+        val powerLabel = stringResource(R.string.cd_power_button)
+        val powerState = stringResource(if (isOn) R.string.flasher_state_on else R.string.flasher_state_off)
+        Box(
+            modifier = Modifier
+                .size(coreSize)
+                .clip(CircleShape)
+                .background(powerCoreBg)
+                .border(
+                    width = 2.dp,
+                    color = if (isOn) animatedAccent.copy(alpha = 0.9f) else surfaceBezelBorder,
+                    shape = CircleShape
+                )
+                .semantics {
+                    contentDescription = powerLabel
+                    stateDescription = powerState
+                }
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onClick = {
+                        if (hapticsEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                        onTogglePower()
+                    }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (isOn) activeSlot.icon else Icons.Filled.PowerSettingsNew,
+                contentDescription = null,
+                tint = powerIconTint,
+                modifier = Modifier.size(coreSize * 0.38f)
+            )
+        }
+    }
+}

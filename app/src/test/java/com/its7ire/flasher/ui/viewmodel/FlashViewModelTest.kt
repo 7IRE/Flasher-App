@@ -8,6 +8,7 @@ import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.FlasherContract
 import com.its7ire.flasher.domain.FlasherStateRepository
 import com.its7ire.flasher.domain.PresetKind
+import com.its7ire.flasher.domain.ScreenRgbEffect
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.domain.UiModeTab
 import org.junit.Assert.assertEquals
@@ -279,5 +280,47 @@ class FlashViewModelTest {
 
         viewModel.dismissError()
         assertNull(viewModel.uiState.value.lastError)
+    }
+
+    @Test
+    fun renamePreset_updatesValidNameAndIgnoresBlank() {
+        val repo = FlasherStateRepository()
+        val presets = FakePresetRepository()
+        val viewModel = buildVm(repo, FakeFlasherController(), FakeUserPreferences(), presets)
+
+        viewModel.saveCurrentAsPreset("Original")
+        val id = viewModel.uiState.value.savedPresets.first().id
+
+        viewModel.renamePreset(id, "  Bike Commute  ")
+        assertEquals("Bike Commute", viewModel.uiState.value.savedPresets.first().name)
+
+        viewModel.renamePreset(id, "   ")
+        assertEquals("Bike Commute", viewModel.uiState.value.savedPresets.first().name)
+    }
+
+    @Test
+    fun sirenFullscreen_requiresPhotosensitiveWarningOnce() {
+        val repo = FlasherStateRepository()
+        val prefs = FakeUserPreferences()
+        val viewModel = buildVm(repo, FakeFlasherController(), prefs)
+
+        viewModel.updateScreenRgbConfig { it.copy(effect = ScreenRgbEffect.SIREN) }
+        viewModel.setScreenRgbFullscreen(true)
+
+        assertTrue(viewModel.pendingSirenWarning.value)
+        assertFalse(viewModel.uiState.value.isScreenRgbFullscreen)
+
+        viewModel.dismissSirenWarning()
+        assertFalse(viewModel.pendingSirenWarning.value)
+        assertFalse(viewModel.uiState.value.isScreenRgbFullscreen)
+
+        viewModel.setScreenRgbFullscreen(true)
+        assertTrue(viewModel.pendingSirenWarning.value)
+
+        viewModel.confirmSirenWarning()
+        assertFalse(viewModel.pendingSirenWarning.value)
+        assertTrue(prefs.stored.photosensitiveWarningAccepted)
+        assertTrue(viewModel.uiState.value.isScreenRgbFullscreen)
+        assertEquals(UiModeTab.SCREEN_RGB, viewModel.uiState.value.selectedTab)
     }
 }

@@ -264,6 +264,16 @@ fun ScreenRgbOverlay(
                     text = stringResource(R.string.rgb_hud_hint),
                     color = Color.White.copy(alpha = 0.85f)
                 )
+                if (!isMicSyncActive && config.effect == ScreenRgbEffect.SOLID &&
+                    effectiveBrightness >= 0.85f &&
+                    primaryBase.red > 0.85f && primaryBase.green > 0.85f && primaryBase.blue > 0.85f
+                ) {
+                    Text(
+                        text = stringResource(R.string.rgb_oled_white_hint),
+                        style = NumericTextStyle,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                }
                 Spacer(modifier = Modifier.height(4.dp))
                 TextButton(
                     onClick = onDismiss,

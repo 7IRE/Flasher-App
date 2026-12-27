@@ -6,11 +6,12 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,79 +24,112 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.FlashlightOn
-import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NightlightRound
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sos
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.its7ire.flasher.R
+import com.its7ire.flasher.data.morse.MorseEncoder
+import com.its7ire.flasher.domain.ColorUtils
+import com.its7ire.flasher.domain.CustomPattern
 import com.its7ire.flasher.domain.FlashMode
 import com.its7ire.flasher.domain.FlasherState
 import com.its7ire.flasher.domain.MicSyncConfig
+import com.its7ire.flasher.domain.MicSyncPalette
 import com.its7ire.flasher.domain.MorseConfig
+import com.its7ire.flasher.domain.OutputTarget
+import com.its7ire.flasher.domain.PresetKind
 import com.its7ire.flasher.domain.SavedPreset
 import com.its7ire.flasher.domain.ScreenRgbConfig
+import com.its7ire.flasher.domain.ScreenRgbEffect
 import com.its7ire.flasher.domain.ThemeMode
 import com.its7ire.flasher.domain.TimedStep
 import com.its7ire.flasher.domain.TorchHardwareState
 import com.its7ire.flasher.domain.UiModeTab
+import com.its7ire.flasher.ui.components.ColorPickerSheet
 import com.its7ire.flasher.ui.components.ControlLockBanner
-import com.its7ire.flasher.ui.components.GlowingPowerButton
-import com.its7ire.flasher.ui.components.MicSyncControlCard
-import com.its7ire.flasher.ui.components.MorseControlCard
-import com.its7ire.flasher.ui.components.SavedPresetsBar
-import com.its7ire.flasher.ui.components.ScreenRgbControlCard
-import com.its7ire.flasher.ui.components.SequenceControlCard
+import com.its7ire.flasher.ui.components.MorseEditSheet
+import com.its7ire.flasher.ui.components.PresetManageSheet
+import com.its7ire.flasher.ui.components.RotaryModeDial
+import com.its7ire.flasher.ui.components.SequenceEditSheet
 import com.its7ire.flasher.ui.components.SettingsBottomSheet
-import com.its7ire.flasher.ui.components.SteadyControlCard
-import com.its7ire.flasher.ui.components.StrobeControlCard
+import com.its7ire.flasher.ui.components.SoundOptionsSheet
+import com.its7ire.flasher.ui.components.VerticalInstrumentSlider
 import com.its7ire.flasher.ui.theme.AppTheme
 import com.its7ire.flasher.ui.theme.NightVisionRed
+import com.its7ire.flasher.ui.theme.NumericLargeTextStyle
 import com.its7ire.flasher.ui.theme.NumericTextStyle
 import com.its7ire.flasher.ui.viewmodel.FlashViewModel
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+private data class QuickSwatch(
+    val name: String,
+    val useKelvin: Boolean,
+    val kelvin: Float = 4_500f,
+    val argb: Int = 0xFFFFFFFF.toInt()
+)
+
+private val quickSwatches = listOf(
+    QuickSwatch("Warm", useKelvin = true, kelvin = 2_700f, argb = ColorUtils.kelvinToArgb(2_700f)),
+    QuickSwatch("Daylight", useKelvin = true, kelvin = 5_600f, argb = ColorUtils.kelvinToArgb(5_600f)),
+    QuickSwatch("Red", useKelvin = false, argb = ColorUtils.hsvToArgb(0f, 1f, 1f)),
+    QuickSwatch("Orange", useKelvin = false, argb = ColorUtils.hsvToArgb(25f, 1f, 1f)),
+    QuickSwatch("Amber", useKelvin = false, argb = ColorUtils.hsvToArgb(45f, 1f, 1f)),
+    QuickSwatch("Green", useKelvin = false, argb = ColorUtils.hsvToArgb(130f, 0.9f, 1f)),
+    QuickSwatch("Cyan", useKelvin = false, argb = ColorUtils.hsvToArgb(185f, 0.9f, 1f)),
+    QuickSwatch("Blue", useKelvin = false, argb = ColorUtils.hsvToArgb(220f, 0.95f, 1f)),
+    QuickSwatch("Purple", useKelvin = false, argb = ColorUtils.hsvToArgb(275f, 0.85f, 1f)),
+    QuickSwatch("Pink", useKelvin = false, argb = ColorUtils.hsvToArgb(325f, 0.85f, 1f))
+)
 
 @Composable
 fun MainScreen(
@@ -104,14 +138,19 @@ fun MainScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val pendingWarning by viewModel.pendingPhotosensitiveMode.collectAsStateWithLifecycle()
+    val pendingStrobeWarning by viewModel.pendingPhotosensitiveMode.collectAsStateWithLifecycle()
+    val pendingSirenWarning by viewModel.pendingSirenWarning.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var showSettings by rememberSaveable { mutableStateOf(false) }
-    var showSavePresetDialog by rememberSaveable { mutableStateOf(false) }
-    var presetNameDraft by rememberSaveable { mutableStateOf("") }
+    var showColorPicker by rememberSaveable { mutableStateOf(false) }
+    var showMorseEdit by rememberSaveable { mutableStateOf(false) }
+    var showSoundOptions by rememberSaveable { mutableStateOf(false) }
+    var showSequenceEdit by rememberSaveable { mutableStateOf(false) }
+    var showPresetManager by rememberSaveable { mutableStateOf(false) }
     var askedNotifications by rememberSaveable { mutableStateOf(false) }
     var pendingStartMicAfterGrant by rememberSaveable { mutableStateOf(false) }
+    var draftSeqDurationMs by rememberSaveable { mutableFloatStateOf(250f) }
 
     var notificationsGranted by remember {
         mutableStateOf(
@@ -122,7 +161,6 @@ fun MainScreen(
                 ) == PackageManager.PERMISSION_GRANTED
         )
     }
-
     var micGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -136,7 +174,6 @@ fun MainScreen(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { granted -> notificationsGranted = granted }
     )
-
     val micPermissionDeniedMsg = stringResource(R.string.error_mic_permission_required)
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -185,9 +222,8 @@ fun MainScreen(
     MainScreenContent(
         state = state,
         hasMicPermission = micGranted,
-        showNotificationBanner = !notificationsGranted &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            askedNotifications,
+        draftSeqDurationMs = draftSeqDurationMs,
+        onDraftSeqDurationChange = { draftSeqDurationMs = it },
         onTogglePower = {
             if (!state.isOn && state.selectedTab == UiModeTab.MIC_SYNC && !micGranted) {
                 pendingStartMicAfterGrant = true
@@ -203,7 +239,7 @@ fun MainScreen(
         onStrengthChange = viewModel::setSteadyStrengthLevel,
         onFrequencyPreviewChange = viewModel::previewStrobeFrequency,
         onFrequencyCommit = viewModel::commitStrobeFrequency,
-        onSelectPreset = { hz ->
+        onSelectStrobePreset = { hz ->
             requestNotificationsIfNeeded()
             viewModel.setStrobeFrequency(hz, activateIfOff = true)
         },
@@ -215,36 +251,33 @@ fun MainScreen(
         onLaunchScreenRgb = { viewModel.setScreenRgbFullscreen(true) },
         onLaunchNightVision = { viewModel.setNightVisionActive(true) },
         onUpdateMicSyncConfig = viewModel::updateMicSyncConfig,
+        onRequestMicPermission = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
         onAddCustomStep = viewModel::addCustomStep,
-        onRemoveCustomStep = viewModel::removeCustomStep,
-        onResetCustomSteps = viewModel::resetCustomSteps,
         onCustomLoopChange = viewModel::setCustomLoop,
-        onRequestMicPermission = {
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        },
-        onApplySavedPreset = { preset ->
-            if (preset.kind == com.its7ire.flasher.domain.PresetKind.MIC_SYNC && !micGranted) {
+        onApplyPreset = { preset ->
+            if (preset.kind == PresetKind.MIC_SYNC && !micGranted) {
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
             viewModel.applyPreset(preset)
         },
-        onDeleteSavedPreset = viewModel::deletePreset,
-        onOpenSavePresetDialog = {
-            presetNameDraft = ""
-            showSavePresetDialog = true
-        },
         onAutoOffChange = viewModel::setAutoOffDuration,
+        onCycleAutoOff = {
+            val options = FlashMode.autoOffOptionsMs
+            val currentIdx = options.indexOf(state.autoOffDurationMs)
+            val next = options[(currentIdx + 1) % options.size]
+            viewModel.setAutoOffDuration(next)
+        },
         onToggleLock = { viewModel.setControlLocked(!state.isControlLocked) },
         onOpenSettings = { showSettings = true },
-        onRequestNotifications = {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        },
+        onOpenColorPicker = { showColorPicker = true },
+        onOpenMorseEdit = { showMorseEdit = true },
+        onOpenSoundOptions = { showSoundOptions = true },
+        onOpenSequenceEdit = { showSequenceEdit = true },
+        onOpenPresetManager = { showPresetManager = true },
         modifier = modifier
     )
 
-    if (pendingWarning != null) {
+    if (pendingStrobeWarning != null) {
         AlertDialog(
             onDismissRequest = viewModel::dismissPhotosensitiveWarning,
             title = { Text(stringResource(R.string.photo_warning_title)) },
@@ -262,34 +295,74 @@ fun MainScreen(
         )
     }
 
-    if (showSavePresetDialog) {
+    if (pendingSirenWarning) {
         AlertDialog(
-            onDismissRequest = { showSavePresetDialog = false },
-            title = { Text(stringResource(R.string.presets_dialog_title)) },
-            text = {
-                OutlinedTextField(
-                    value = presetNameDraft,
-                    onValueChange = { presetNameDraft = it.take(32) },
-                    label = { Text(stringResource(R.string.presets_name_label)) },
-                    singleLine = true
-                )
-            },
+            onDismissRequest = viewModel::dismissSirenWarning,
+            title = { Text(stringResource(R.string.siren_warning_title)) },
+            text = { Text(stringResource(R.string.siren_warning_message)) },
             confirmButton = {
-                TextButton(
-                    enabled = presetNameDraft.isNotBlank(),
-                    onClick = {
-                        viewModel.saveCurrentAsPreset(presetNameDraft)
-                        showSavePresetDialog = false
-                    }
-                ) {
-                    Text(stringResource(R.string.presets_confirm_save))
+                TextButton(onClick = viewModel::confirmSirenWarning) {
+                    Text(stringResource(R.string.photo_warning_continue))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showSavePresetDialog = false }) {
-                    Text(stringResource(R.string.presets_cancel))
+                TextButton(onClick = viewModel::dismissSirenWarning) {
+                    Text(stringResource(R.string.photo_warning_cancel))
                 }
             }
+        )
+    }
+
+    if (showColorPicker) {
+        ColorPickerSheet(
+            config = state.screenRgbConfig,
+            onUpdateConfig = viewModel::updateScreenRgbConfig,
+            onDismiss = { showColorPicker = false }
+        )
+    }
+
+    if (showMorseEdit) {
+        MorseEditSheet(
+            state = state,
+            onUpdateConfig = viewModel::updateMorseConfig,
+            onDismiss = { showMorseEdit = false }
+        )
+    }
+
+    if (showSoundOptions) {
+        SoundOptionsSheet(
+            state = state,
+            hasMicPermission = micGranted,
+            onRequestMicPermission = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+            onUpdateConfig = viewModel::updateMicSyncConfig,
+            onDismiss = { showSoundOptions = false }
+        )
+    }
+
+    if (showSequenceEdit) {
+        SequenceEditSheet(
+            state = state,
+            onAddStep = viewModel::addCustomStep,
+            onRemoveStep = viewModel::removeCustomStep,
+            onResetSteps = viewModel::resetCustomSteps,
+            onLoopChange = viewModel::setCustomLoop,
+            onDismiss = { showSequenceEdit = false }
+        )
+    }
+
+    if (showPresetManager) {
+        PresetManageSheet(
+            presets = state.savedPresets,
+            onSaveCurrent = viewModel::saveCurrentAsPreset,
+            onApply = { preset ->
+                if (preset.kind == PresetKind.MIC_SYNC && !micGranted) {
+                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
+                viewModel.applyPreset(preset)
+            },
+            onRename = viewModel::renamePreset,
+            onDelete = viewModel::deletePreset,
+            onDismiss = { showPresetManager = false }
         )
     }
 
@@ -315,13 +388,14 @@ fun MainScreen(
 internal fun MainScreenContent(
     state: FlasherState,
     hasMicPermission: Boolean,
-    showNotificationBanner: Boolean,
+    draftSeqDurationMs: Float,
+    onDraftSeqDurationChange: (Float) -> Unit,
     onTogglePower: () -> Unit,
     onSelectTab: (UiModeTab) -> Unit,
     onStrengthChange: (Int) -> Unit,
     onFrequencyPreviewChange: (Float) -> Unit,
     onFrequencyCommit: () -> Unit,
-    onSelectPreset: (Float) -> Unit,
+    onSelectStrobePreset: (Float) -> Unit,
     onDutyPreviewChange: (Float) -> Unit,
     onDutyCommit: () -> Unit,
     onTapTempo: () -> Unit,
@@ -330,35 +404,91 @@ internal fun MainScreenContent(
     onLaunchScreenRgb: () -> Unit,
     onLaunchNightVision: () -> Unit,
     onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
-    onAddCustomStep: (TimedStep) -> Unit,
-    onRemoveCustomStep: (Int) -> Unit,
-    onResetCustomSteps: () -> Unit,
-    onCustomLoopChange: (Boolean) -> Unit,
     onRequestMicPermission: () -> Unit,
-    onApplySavedPreset: (SavedPreset) -> Unit,
-    onDeleteSavedPreset: (String) -> Unit,
-    onOpenSavePresetDialog: () -> Unit,
+    onAddCustomStep: (TimedStep) -> Unit,
+    onCustomLoopChange: (Boolean) -> Unit,
+    onApplyPreset: (SavedPreset) -> Unit,
     onAutoOffChange: (Long?) -> Unit,
+    onCycleAutoOff: () -> Unit,
     onToggleLock: () -> Unit,
     onOpenSettings: () -> Unit,
-    onRequestNotifications: () -> Unit,
+    onOpenColorPicker: () -> Unit,
+    onOpenMorseEdit: () -> Unit,
+    onOpenSoundOptions: () -> Unit,
+    onOpenSequenceEdit: () -> Unit,
+    onOpenPresetManager: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val controlsEnabled = !state.isControlLocked
 
+    // Live full-instrument accent shifts dynamically to the actual chosen color in RGB / Sound / Night Red.
+    val rgbPrimaryColor = if (state.screenRgbConfig.useKelvin) {
+        Color(ColorUtils.kelvinToArgb(state.screenRgbConfig.kelvin, state.screenRgbConfig.tint))
+    } else {
+        Color(state.screenRgbConfig.primaryColorArgb)
+    }
+    val dialAccent = when (state.selectedTab) {
+        UiModeTab.SCREEN_RGB -> if (state.screenRgbConfig.effect == ScreenRgbEffect.NIGHT_RED) {
+            NightVisionRed
+        } else {
+            rgbPrimaryColor
+        }
+        UiModeTab.MIC_SYNC -> when (state.micSyncConfig.palette) {
+            MicSyncPalette.NEON -> {
+                val s = state.micSyncSample
+                if (state.isOn && s.level > 0.05f) {
+                    Color(
+                        ColorUtils.packArgb(
+                            255,
+                            (s.lowEnergy * 255f).toInt().coerceIn(40, 255),
+                            (s.midEnergy * 255f).toInt().coerceIn(40, 255),
+                            (s.highEnergy * 255f).toInt().coerceIn(60, 255)
+                        )
+                    )
+                } else {
+                    MaterialTheme.colorScheme.secondary
+                }
+            }
+            MicSyncPalette.BASS_WARM -> MaterialTheme.colorScheme.primary
+            MicSyncPalette.RAINBOW -> Color(
+                ColorUtils.hsvToArgb((state.micSyncSample.level * 280f + 160f) % 360f, 0.9f, 1f)
+            )
+            MicSyncPalette.SINGLE_COLOR -> rgbPrimaryColor
+        }
+        UiModeTab.STROBE -> if (state.selectedStrobeHz > FlashMode.Strobe.PHOTOSENSITIVE_WARNING_HZ) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+        UiModeTab.MORSE -> MaterialTheme.colorScheme.primary
+        UiModeTab.SEQUENCE -> MaterialTheme.colorScheme.secondary
+        UiModeTab.STEADY -> MaterialTheme.colorScheme.primary
+    }
+
+    val secondaryHaloColor = if (
+        state.selectedTab == UiModeTab.SCREEN_RGB &&
+        state.screenRgbConfig.effect == ScreenRgbEffect.DUAL_SPLIT
+    ) {
+        Color(state.screenRgbConfig.secondaryColorArgb)
+    } else {
+        null
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        TopStatusBar(
+        InstrumentTopBar(
             state = state,
+            enabled = controlsEnabled,
+            onCycleTimer = onCycleAutoOff,
             onToggleLock = onToggleLock,
             onOpenSettings = onOpenSettings
         )
 
         if (state.isControlLocked) {
-            Spacer(modifier = Modifier.height(8.dp))
             ControlLockBanner(onUnlock = onToggleLock)
         }
 
@@ -367,113 +497,143 @@ internal fun MainScreenContent(
                 .fillMaxWidth()
                 .weight(1f)
         ) {
-            val isWide = maxWidth >= 600.dp
+            val containerMaxWidth = maxWidth
+            val containerMaxHeight = maxHeight
+            val isWide = containerMaxWidth >= 600.dp
 
             if (isWide) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(0.42f)
-                            .fillMaxHeight()
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        HeroPowerSection(
-                            state = state,
-                            enabled = controlsEnabled,
-                            onTogglePower = onTogglePower
-                        )
-                    }
+                    val leftPaneW = containerMaxWidth * 0.52f
+                    val dialSize = (leftPaneW - 120.dp).coerceIn(184.dp, 260.dp)
+                    val sliderH = (containerMaxHeight - 56.dp).coerceIn(160.dp, 240.dp)
+
+                    CenterInstrumentRow(
+                        state = state,
+                        enabled = controlsEnabled,
+                        dialAccent = dialAccent,
+                        secondaryHaloColor = secondaryHaloColor,
+                        dialSize = dialSize,
+                        sliderHeight = sliderH,
+                        draftSeqDurationMs = draftSeqDurationMs,
+                        onDraftSeqDurationChange = onDraftSeqDurationChange,
+                        onSelectTab = onSelectTab,
+                        onTogglePower = onTogglePower,
+                        onStrengthChange = onStrengthChange,
+                        onAutoOffChange = onAutoOffChange,
+                        onFrequencyPreviewChange = onFrequencyPreviewChange,
+                        onFrequencyCommit = onFrequencyCommit,
+                        onDutyPreviewChange = onDutyPreviewChange,
+                        onDutyCommit = onDutyCommit,
+                        onUpdateMorseConfig = onUpdateMorseConfig,
+                        onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
+                        onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                        onCustomLoopChange = onCustomLoopChange,
+                        modifier = Modifier.weight(0.54f)
+                    )
 
                     Column(
                         modifier = Modifier
-                            .weight(0.58f)
-                            .fillMaxHeight()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                            .weight(0.46f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        ControlsPanel(
+                        ReadoutStrip(state = state, accentColor = dialAccent)
+                        ModeBottomDock(
                             state = state,
                             hasMicPermission = hasMicPermission,
-                            controlsEnabled = controlsEnabled,
-                            showNotificationBanner = showNotificationBanner,
-                            onSelectTab = onSelectTab,
-                            onStrengthChange = onStrengthChange,
-                            onFrequencyPreviewChange = onFrequencyPreviewChange,
-                            onFrequencyCommit = onFrequencyCommit,
-                            onSelectPreset = onSelectPreset,
-                            onDutyPreviewChange = onDutyPreviewChange,
-                            onDutyCommit = onDutyCommit,
+                            enabled = controlsEnabled,
+                            draftSeqDurationMs = draftSeqDurationMs,
+                            onSelectStrobePreset = onSelectStrobePreset,
                             onTapTempo = onTapTempo,
                             onUpdateMorseConfig = onUpdateMorseConfig,
                             onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
                             onLaunchScreenRgb = onLaunchScreenRgb,
                             onLaunchNightVision = onLaunchNightVision,
                             onUpdateMicSyncConfig = onUpdateMicSyncConfig,
-                            onAddCustomStep = onAddCustomStep,
-                            onRemoveCustomStep = onRemoveCustomStep,
-                            onResetCustomSteps = onResetCustomSteps,
-                            onCustomLoopChange = onCustomLoopChange,
                             onRequestMicPermission = onRequestMicPermission,
-                            onApplySavedPreset = onApplySavedPreset,
-                            onDeleteSavedPreset = onDeleteSavedPreset,
-                            onOpenSavePresetDialog = onOpenSavePresetDialog,
-                            onAutoOffChange = onAutoOffChange,
-                            onRequestNotifications = onRequestNotifications
+                            onAddCustomStep = onAddCustomStep,
+                            onCustomLoopChange = onCustomLoopChange,
+                            onOpenColorPicker = onOpenColorPicker,
+                            onOpenMorseEdit = onOpenMorseEdit,
+                            onOpenSoundOptions = onOpenSoundOptions,
+                            onOpenSequenceEdit = onOpenSequenceEdit
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        SavedPresetsStrip(
+                            presets = state.savedPresets,
+                            enabled = controlsEnabled,
+                            onApply = onApplyPreset,
+                            onOpenManager = onOpenPresetManager
+                        )
                     }
                 }
             } else {
+                // Zero-scroll portrait stack calculated mathematically from screen bounds.
+                val dialSize = (containerMaxWidth - 116.dp).coerceIn(184.dp, 248.dp)
+                val sliderHeight = (dialSize - 24.dp).coerceIn(156.dp, 214.dp)
+
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    HeroPowerSection(
+                    ReadoutStrip(state = state, accentColor = dialAccent)
+
+                    CenterInstrumentRow(
                         state = state,
                         enabled = controlsEnabled,
-                        onTogglePower = onTogglePower
-                    )
-                    ControlsPanel(
-                        state = state,
-                        hasMicPermission = hasMicPermission,
-                        controlsEnabled = controlsEnabled,
-                        showNotificationBanner = showNotificationBanner,
+                        dialAccent = dialAccent,
+                        secondaryHaloColor = secondaryHaloColor,
+                        dialSize = dialSize,
+                        sliderHeight = sliderHeight,
+                        draftSeqDurationMs = draftSeqDurationMs,
+                        onDraftSeqDurationChange = onDraftSeqDurationChange,
                         onSelectTab = onSelectTab,
+                        onTogglePower = onTogglePower,
                         onStrengthChange = onStrengthChange,
+                        onAutoOffChange = onAutoOffChange,
                         onFrequencyPreviewChange = onFrequencyPreviewChange,
                         onFrequencyCommit = onFrequencyCommit,
-                        onSelectPreset = onSelectPreset,
                         onDutyPreviewChange = onDutyPreviewChange,
                         onDutyCommit = onDutyCommit,
-                        onTapTempo = onTapTempo,
                         onUpdateMorseConfig = onUpdateMorseConfig,
                         onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
-                        onLaunchScreenRgb = onLaunchScreenRgb,
-                        onLaunchNightVision = onLaunchNightVision,
                         onUpdateMicSyncConfig = onUpdateMicSyncConfig,
-                        onAddCustomStep = onAddCustomStep,
-                        onRemoveCustomStep = onRemoveCustomStep,
-                        onResetCustomSteps = onResetCustomSteps,
                         onCustomLoopChange = onCustomLoopChange,
-                        onRequestMicPermission = onRequestMicPermission,
-                        onApplySavedPreset = onApplySavedPreset,
-                        onDeleteSavedPreset = onDeleteSavedPreset,
-                        onOpenSavePresetDialog = onOpenSavePresetDialog,
-                        onAutoOffChange = onAutoOffChange,
-                        onRequestNotifications = onRequestNotifications
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ModeBottomDock(
+                            state = state,
+                            hasMicPermission = hasMicPermission,
+                            enabled = controlsEnabled,
+                            draftSeqDurationMs = draftSeqDurationMs,
+                            onSelectStrobePreset = onSelectStrobePreset,
+                            onTapTempo = onTapTempo,
+                            onUpdateMorseConfig = onUpdateMorseConfig,
+                            onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
+                            onLaunchScreenRgb = onLaunchScreenRgb,
+                            onLaunchNightVision = onLaunchNightVision,
+                            onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                            onRequestMicPermission = onRequestMicPermission,
+                            onAddCustomStep = onAddCustomStep,
+                            onCustomLoopChange = onCustomLoopChange,
+                            onOpenColorPicker = onOpenColorPicker,
+                            onOpenMorseEdit = onOpenMorseEdit,
+                            onOpenSoundOptions = onOpenSoundOptions,
+                            onOpenSequenceEdit = onOpenSequenceEdit
+                        )
+
+                        SavedPresetsStrip(
+                            presets = state.savedPresets,
+                            enabled = controlsEnabled,
+                            onApply = onApplyPreset,
+                            onOpenManager = onOpenPresetManager
+                        )
+                    }
                 }
             }
         }
@@ -481,91 +641,113 @@ internal fun MainScreenContent(
 }
 
 @Composable
-private fun TopStatusBar(
+private fun InstrumentTopBar(
     state: FlasherState,
+    enabled: Boolean,
+    onCycleTimer: () -> Unit,
     onToggleLock: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val isLive = state.isOn || state.isScreenRgbFullscreen || state.isNightVisionActive
     val statusText = when {
-        state.isNightVisionActive -> stringResource(R.string.status_night_red)
-        state.isScreenRgbFullscreen -> stringResource(R.string.status_screen_rgb)
-        state.activeMode is FlashMode.MicSync -> stringResource(R.string.status_mic_sync)
-        state.activeMode is FlashMode.Custom -> stringResource(R.string.status_sequence)
-        state.activeMode is FlashMode.Morse -> stringResource(R.string.status_morse)
-        state.activeMode is FlashMode.Strobe -> stringResource(
-            R.string.status_strobe,
-            state.activeMode.safeFrequencyHz
-        )
-        state.activeMode is FlashMode.Steady -> stringResource(R.string.status_steady)
         state.hardwareState is TorchHardwareState.InUseByOtherApp -> stringResource(R.string.status_busy)
-        state.hardwareState is TorchHardwareState.Unavailable -> stringResource(R.string.status_unavailable)
         state.hardwareState is TorchHardwareState.ThermalLimited -> stringResource(R.string.status_thermal)
+        isLive -> "LIVE"
         else -> stringResource(R.string.status_off)
     }
+    val statusDotColor = when {
+        state.hardwareState is TorchHardwareState.InUseByOtherApp ||
+            state.hardwareState is TorchHardwareState.ThermalLimited -> MaterialTheme.colorScheme.error
+        isLive -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outline
+    }
 
-    val pillColor = when {
-        state.isNightVisionActive -> NightVisionRed.copy(alpha = 0.25f)
-        state.isOn || state.isScreenRgbFullscreen -> MaterialTheme.colorScheme.primaryContainer
-        state.hardwareState is TorchHardwareState.InUseByOtherApp ||
-            state.hardwareState is TorchHardwareState.ThermalLimited -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val pillTextColor = when {
-        state.isNightVisionActive -> NightVisionRed
-        state.isOn || state.isScreenRgbFullscreen -> MaterialTheme.colorScheme.onPrimaryContainer
-        state.hardwareState is TorchHardwareState.InUseByOtherApp ||
-            state.hardwareState is TorchHardwareState.ThermalLimited -> MaterialTheme.colorScheme.onErrorContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val timerText = state.autoOffRemainingMs?.let { formatCountdown(it) }
+        ?: state.autoOffDurationMs?.let { "${it / 60_000L}m" }
+        ?: stringResource(R.string.timer_off)
+    val timerCd = stringResource(R.string.cd_timer_chip, timerText)
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = pillColor,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .padding(horizontal = 8.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
         ) {
             Text(
-                text = statusText,
-                style = NumericTextStyle,
-                color = pillTextColor,
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineSmall,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                overflow = TextOverflow.Ellipsis
             )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(statusDotColor)
+                    )
+                    Text(
+                        text = statusText,
+                        style = NumericTextStyle,
+                        color = if (isLive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = onToggleLock,
-                modifier = Modifier.semantics { role = Role.Button }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .semantics { contentDescription = timerCd }
+                    .clickable(enabled = enabled, onClick = onCycleTimer)
             ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Timer,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = timerText,
+                        style = NumericTextStyle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            IconButton(onClick = onToggleLock) {
                 Icon(
                     imageVector = if (state.isControlLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
                     contentDescription = stringResource(
                         if (state.isControlLocked) R.string.cd_unlock_controls else R.string.cd_lock_controls
-                    )
+                    ),
+                    tint = if (state.isControlLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                 )
             }
-            IconButton(
-                onClick = onOpenSettings,
-                enabled = !state.isControlLocked
-            ) {
+            IconButton(onClick = onOpenSettings, enabled = enabled) {
                 Icon(
                     imageVector = Icons.Filled.Settings,
                     contentDescription = stringResource(R.string.cd_open_settings)
@@ -576,278 +758,943 @@ private fun TopStatusBar(
 }
 
 @Composable
-private fun HeroPowerSection(
+private fun ReadoutStrip(
+    state: FlasherState,
+    accentColor: Color
+) {
+    val (title, badge, telemetry) = when (state.selectedTab) {
+        UiModeTab.STEADY -> Triple(
+            stringResource(R.string.mode_steady),
+            stringResource(R.string.mode_badge_steady),
+            if (state.supportsTorchStrength) {
+                "Lvl ${state.steadyStrengthLevel}/${state.maxStrengthLevel}"
+            } else if (!state.hasFlashUnit) {
+                stringResource(R.string.status_unavailable)
+            } else {
+                "Single level LED"
+            }
+        )
+        UiModeTab.STROBE -> {
+            val m = FlashMode.Strobe(state.selectedStrobeHz, state.selectedStrobeDuty)
+            Triple(
+                stringResource(R.string.mode_strobe),
+                stringResource(R.string.mode_badge_strobe),
+                "${"%.1f".format(Locale.US, m.safeFrequencyHz)} Hz • ${m.bpm} BPM • ${(m.safeDutyCycle * 100).roundToInt()}%"
+            )
+        }
+        UiModeTab.MORSE -> {
+            val msg = state.morseConfig.message.ifBlank { "—" }
+            Triple(
+                stringResource(R.string.mode_morse),
+                stringResource(R.string.mode_badge_morse),
+                "${msg.take(10)} • ${state.morseConfig.wpm} WPM"
+            )
+        }
+        UiModeTab.SCREEN_RGB -> {
+            val info = if (state.screenRgbConfig.useKelvin) {
+                "${state.screenRgbConfig.kelvin.roundToInt()}K • ${state.screenRgbConfig.effect.name.lowercase().replaceFirstChar(Char::uppercase)}"
+            } else {
+                "${ColorUtils.toHexString(state.screenRgbConfig.primaryColorArgb)} • ${state.screenRgbConfig.effect.name.lowercase().replaceFirstChar(Char::uppercase)}"
+            }
+            Triple(
+                stringResource(R.string.mode_screen_rgb),
+                stringResource(R.string.mode_badge_rgb),
+                info
+            )
+        }
+        UiModeTab.MIC_SYNC -> Triple(
+            stringResource(R.string.mode_mic_sync),
+            stringResource(R.string.mode_badge_sound),
+            "RAM only • ${(state.micSyncConfig.sensitivity * 100).roundToInt()}% sens"
+        )
+        UiModeTab.SEQUENCE -> Triple(
+            stringResource(R.string.mode_sequence),
+            stringResource(R.string.mode_badge_seq),
+            "${state.customSteps.size} steps • ${if (state.customLoop) "Loop" else "Once"}"
+        )
+    }
+
+    val showWarning = (state.selectedTab == UiModeTab.STROBE &&
+        state.selectedStrobeHz > FlashMode.Strobe.PHOTOSENSITIVE_WARNING_HZ) ||
+        (state.selectedTab == UiModeTab.SCREEN_RGB && state.screenRgbConfig.effect == ScreenRgbEffect.SIREN)
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accentColor.copy(alpha = 0.18f)
+                    ) {
+                        Text(
+                            text = badge,
+                            style = NumericTextStyle,
+                            color = accentColor,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (showWarning) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = if (state.selectedTab == UiModeTab.STROBE) {
+                                        stringResource(R.string.strobe_warning_badge)
+                                    } else {
+                                        stringResource(R.string.rgb_siren_warning_badge)
+                                    },
+                                    style = NumericTextStyle,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = telemetry,
+                    style = NumericLargeTextStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            // Live miniature visualizer: Bass/Mid/High bars + active color swatch.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val (b1, b2, b3) = when (state.selectedTab) {
+                    UiModeTab.MIC_SYNC -> Triple(
+                        state.micSyncSample.lowEnergy.coerceIn(0.18f, 1f),
+                        state.micSyncSample.midEnergy.coerceIn(0.18f, 1f),
+                        state.micSyncSample.highEnergy.coerceIn(0.18f, 1f)
+                    )
+                    else -> if (state.isOn || state.isScreenRgbFullscreen) {
+                        Triple(0.65f, 1f, 0.78f)
+                    } else {
+                        Triple(0.28f, 0.55f, 0.35f)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .width(6.dp)
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(accentColor)
+                )
+                listOf(b1, b2, b3).forEach { frac ->
+                    Box(
+                        modifier = Modifier
+                            .width(4.dp)
+                            .height((26f * frac).dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (state.isOn || state.selectedTab == UiModeTab.SCREEN_RGB) accentColor.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.surfaceContainerHighest
+                            )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CenterInstrumentRow(
     state: FlasherState,
     enabled: Boolean,
-    onTogglePower: () -> Unit
+    dialAccent: Color,
+    secondaryHaloColor: Color?,
+    dialSize: Dp,
+    sliderHeight: Dp,
+    draftSeqDurationMs: Float,
+    onDraftSeqDurationChange: (Float) -> Unit,
+    onSelectTab: (UiModeTab) -> Unit,
+    onTogglePower: () -> Unit,
+    onStrengthChange: (Int) -> Unit,
+    onAutoOffChange: (Long?) -> Unit,
+    onFrequencyPreviewChange: (Float) -> Unit,
+    onFrequencyCommit: () -> Unit,
+    onDutyPreviewChange: (Float) -> Unit,
+    onDutyCommit: () -> Unit,
+    onUpdateMorseConfig: ((MorseConfig) -> MorseConfig) -> Unit,
+    onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
+    onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
+    onCustomLoopChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val isRgbTab = state.selectedTab == UiModeTab.SCREEN_RGB
+    val rainbowGradient = remember {
+        (0..6).map { i -> Color(ColorUtils.hsvToArgb((i * 60f) % 360f, 1f, 1f)) }
+    }
+    val kelvinGradient = remember {
+        listOf(
+            Color(ColorUtils.kelvinToArgb(2_000f)),
+            Color(ColorUtils.kelvinToArgb(3_500f)),
+            Color(ColorUtils.kelvinToArgb(5_500f)),
+            Color(ColorUtils.kelvinToArgb(9_000f))
+        )
+    }
+
     val isActive = state.isOn || state.isScreenRgbFullscreen
     val isPulsingLit = when (state.activeMode) {
         is FlashMode.Strobe, is FlashMode.Morse, is FlashMode.Custom -> state.isTorchLit || state.morseScreenLit
         is FlashMode.MicSync -> state.micSyncSample.isBeat || state.micSyncSample.level > 0.35f
         else -> isActive
     }
-    val heroIcon = when {
-        state.isOn -> Icons.Filled.PowerSettingsNew
-        state.selectedTab == UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
-        state.selectedTab == UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
-        else -> Icons.Filled.PowerSettingsNew
-    }
-    val caption = when {
-        isActive -> stringResource(R.string.power_hint_off)
-        isRgbTab -> stringResource(R.string.power_hint_screen_open)
-        else -> stringResource(R.string.power_hint_on)
-    }
 
-    GlowingPowerButton(
-        isOn = isActive,
-        isPulsingLit = isPulsingLit,
-        enabled = enabled,
-        hapticsEnabled = state.userPrefs.hapticsEnabled,
-        onClick = onTogglePower,
-        icon = heroIcon,
-        contentDescription = stringResource(R.string.cd_power_button),
-        caption = caption,
-        size = 196.dp
-    )
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        // LEFT VERTICAL SLIDER (honest primary control per mode)
+        when (state.selectedTab) {
+            UiModeTab.STEADY -> VerticalInstrumentSlider(
+                value = state.steadyStrengthLevel.toFloat(),
+                valueRange = 1f..state.maxStrengthLevel.coerceAtLeast(2).toFloat(),
+                label = stringResource(R.string.slider_beam),
+                valueText = if (state.supportsTorchStrength) {
+                    "${state.steadyStrengthLevel}/${state.maxStrengthLevel}"
+                } else {
+                    stringResource(R.string.slider_single_level)
+                },
+                accessibilityLabel = stringResource(R.string.cd_strength_slider),
+                enabled = enabled && state.supportsTorchStrength && state.hasFlashUnit,
+                accentColor = MaterialTheme.colorScheme.primary,
+                trackGradient = listOf(Color(0xFF4A2511), Color(0xFFFFB088), Color.White),
+                trackHeight = sliderHeight,
+                onValueChange = { onStrengthChange(it.roundToInt()) }
+            )
+
+            UiModeTab.STROBE -> VerticalInstrumentSlider(
+                value = state.selectedStrobeHz,
+                valueRange = FlashMode.Strobe.MIN_FREQUENCY_HZ..FlashMode.Strobe.MAX_FREQUENCY_HZ,
+                label = stringResource(R.string.slider_speed),
+                valueText = "${"%.1f".format(Locale.US, state.selectedStrobeHz)}Hz",
+                accessibilityLabel = stringResource(R.string.cd_frequency_slider),
+                enabled = enabled,
+                accentColor = if (state.selectedStrobeHz > 3f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                trackGradient = listOf(
+                    MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.primary,
+                    MaterialTheme.colorScheme.error
+                ),
+                trackHeight = sliderHeight,
+                onValueChange = { onFrequencyPreviewChange((it * 10f).roundToInt() / 10f) },
+                onValueChangeFinished = onFrequencyCommit
+            )
+
+            UiModeTab.MORSE -> VerticalInstrumentSlider(
+                value = state.morseConfig.wpm.toFloat(),
+                valueRange = MorseEncoder.MIN_WPM.toFloat()..MorseEncoder.MAX_WPM.toFloat(),
+                label = stringResource(R.string.slider_wpm),
+                valueText = "${state.morseConfig.wpm}",
+                accessibilityLabel = stringResource(R.string.slider_wpm),
+                enabled = enabled,
+                accentColor = MaterialTheme.colorScheme.primary,
+                trackHeight = sliderHeight,
+                onValueChange = { raw -> onUpdateMorseConfig { it.copy(wpm = raw.roundToInt()) } }
+            )
+
+            UiModeTab.SCREEN_RGB -> {
+                if (state.screenRgbConfig.useKelvin) {
+                    val kelvinCol = Color(ColorUtils.kelvinToArgb(state.screenRgbConfig.kelvin))
+                    VerticalInstrumentSlider(
+                        value = state.screenRgbConfig.kelvin,
+                        valueRange = ColorUtils.MIN_KELVIN..ColorUtils.MAX_KELVIN,
+                        label = stringResource(R.string.slider_warmth),
+                        valueText = "${(state.screenRgbConfig.kelvin / 100f).roundToInt() * 100}K",
+                        accessibilityLabel = stringResource(R.string.slider_warmth),
+                        enabled = enabled,
+                        accentColor = kelvinCol,
+                        thumbColor = kelvinCol,
+                        trackGradient = kelvinGradient,
+                        trackHeight = sliderHeight,
+                        onValueChange = { k -> onUpdateScreenRgbConfig { it.copy(useKelvin = true, kelvin = k) } }
+                    )
+                } else {
+                    val hsv = remember(state.screenRgbConfig.primaryColorArgb) {
+                        ColorUtils.argbToHsv(state.screenRgbConfig.primaryColorArgb)
+                    }
+                    val hueCol = Color(ColorUtils.hsvToArgb(hsv.first, 1f, 1f))
+                    VerticalInstrumentSlider(
+                        value = hsv.first,
+                        valueRange = 0f..360f,
+                        label = stringResource(R.string.slider_hue),
+                        valueText = "${hsv.first.roundToInt()}°",
+                        accessibilityLabel = stringResource(R.string.slider_hue),
+                        enabled = enabled,
+                        accentColor = hueCol,
+                        thumbColor = Color(state.screenRgbConfig.primaryColorArgb),
+                        trackGradient = rainbowGradient,
+                        trackHeight = sliderHeight,
+                        onValueChange = { h ->
+                            onUpdateScreenRgbConfig {
+                                it.copy(
+                                    useKelvin = false,
+                                    primaryColorArgb = ColorUtils.hsvToArgb(h, hsv.second.coerceAtLeast(0.15f), 1f)
+                                )
+                            }
+                        }
+                    )
+                }
+            }
+
+            UiModeTab.MIC_SYNC -> VerticalInstrumentSlider(
+                value = state.micSyncConfig.sensitivity,
+                valueRange = 0.1f..1f,
+                label = stringResource(R.string.slider_sens),
+                valueText = "${(state.micSyncConfig.sensitivity * 100).roundToInt()}%",
+                accessibilityLabel = stringResource(R.string.slider_sens),
+                enabled = enabled,
+                accentColor = MaterialTheme.colorScheme.secondary,
+                trackHeight = sliderHeight,
+                onValueChange = { v -> onUpdateMicSyncConfig { it.copy(sensitivity = v) } }
+            )
+
+            UiModeTab.SEQUENCE -> {
+                val roundedMs = ((draftSeqDurationMs / 50f).roundToLong() * 50L).coerceIn(
+                    CustomPattern.MIN_STEP_DURATION_MS,
+                    CustomPattern.MAX_STEP_DURATION_MS
+                )
+                VerticalInstrumentSlider(
+                    value = draftSeqDurationMs,
+                    valueRange = CustomPattern.MIN_STEP_DURATION_MS.toFloat()..CustomPattern.MAX_STEP_DURATION_MS.toFloat(),
+                    label = stringResource(R.string.slider_step),
+                    valueText = if (roundedMs >= 1_000L) "${"%.1f".format(Locale.US, roundedMs / 1_000f)}s" else "${roundedMs}ms",
+                    accessibilityLabel = stringResource(R.string.slider_step),
+                    enabled = enabled,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    trackHeight = sliderHeight,
+                    onValueChange = onDraftSeqDurationChange
+                )
+            }
+        }
+
+        // CENTER POLAR ROTARY DIAL + POWER CORE
+        RotaryModeDial(
+            selectedTab = state.selectedTab,
+            isOn = isActive,
+            isPulsingLit = isPulsingLit,
+            accentColor = dialAccent,
+            secondaryHaloColor = secondaryHaloColor,
+            dialSize = dialSize,
+            enabled = enabled,
+            hapticsEnabled = state.userPrefs.hapticsEnabled,
+            onSelectTab = onSelectTab,
+            onTogglePower = onTogglePower
+        )
+
+        // RIGHT VERTICAL SLIDER (honest secondary control per mode)
+        when (state.selectedTab) {
+            UiModeTab.STEADY -> {
+                val timerMin = (state.autoOffDurationMs ?: 0L) / 60_000L
+                VerticalInstrumentSlider(
+                    value = timerMin.toFloat().coerceIn(0f, 30f),
+                    valueRange = 0f..30f,
+                    label = stringResource(R.string.slider_timer),
+                    valueText = if (timerMin == 0L) stringResource(R.string.timer_off) else "${timerMin}m",
+                    accessibilityLabel = stringResource(R.string.timer_label),
+                    enabled = enabled,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    trackHeight = sliderHeight,
+                    onValueChange = { raw ->
+                        val mins = raw.roundToLong()
+                        onAutoOffChange(if (mins <= 0L) null else mins * 60_000L)
+                    }
+                )
+            }
+
+            UiModeTab.STROBE -> VerticalInstrumentSlider(
+                value = state.selectedStrobeDuty,
+                valueRange = FlashMode.Strobe.MIN_DUTY_CYCLE..FlashMode.Strobe.MAX_DUTY_CYCLE,
+                label = stringResource(R.string.slider_duty),
+                valueText = "${(state.selectedStrobeDuty * 100).roundToInt()}%",
+                accessibilityLabel = stringResource(R.string.cd_duty_slider),
+                enabled = enabled,
+                accentColor = MaterialTheme.colorScheme.secondary,
+                trackHeight = sliderHeight,
+                onValueChange = onDutyPreviewChange,
+                onValueChangeFinished = onDutyCommit
+            )
+
+            UiModeTab.MORSE -> VerticalInstrumentSlider(
+                value = (state.morseConfig.loopPauseMs / 1_000f).coerceIn(1f, 10f),
+                valueRange = 1f..10f,
+                label = stringResource(R.string.slider_pause),
+                valueText = "${(state.morseConfig.loopPauseMs / 1_000f).roundToInt()}s",
+                accessibilityLabel = stringResource(R.string.slider_pause),
+                enabled = enabled,
+                accentColor = MaterialTheme.colorScheme.secondary,
+                trackHeight = sliderHeight,
+                onValueChange = { secs -> onUpdateMorseConfig { it.copy(loopPauseMs = secs.roundToInt() * 1_000L) } }
+            )
+
+            UiModeTab.SCREEN_RGB -> {
+                if (state.screenRgbConfig.useKelvin) {
+                    VerticalInstrumentSlider(
+                        value = state.screenRgbConfig.tint,
+                        valueRange = -1f..1f,
+                        label = stringResource(R.string.slider_tint),
+                        valueText = when {
+                            state.screenRgbConfig.tint < -0.1f -> "G"
+                            state.screenRgbConfig.tint > 0.1f -> "M"
+                            else -> "0"
+                        },
+                        accessibilityLabel = stringResource(R.string.rgb_tint_label),
+                        enabled = enabled,
+                        accentColor = MaterialTheme.colorScheme.secondary,
+                        trackGradient = listOf(Color(0xFF8CFF9E), Color.White, Color(0xFFFF8CF2)),
+                        trackHeight = sliderHeight,
+                        onValueChange = { t -> onUpdateScreenRgbConfig { it.copy(useKelvin = true, tint = t) } }
+                    )
+                } else {
+                    val hsv = remember(state.screenRgbConfig.primaryColorArgb) {
+                        ColorUtils.argbToHsv(state.screenRgbConfig.primaryColorArgb)
+                    }
+                    val fullHue = Color(ColorUtils.hsvToArgb(hsv.first, 1f, 1f))
+                    VerticalInstrumentSlider(
+                        value = hsv.second,
+                        valueRange = 0f..1f,
+                        label = stringResource(R.string.slider_sat),
+                        valueText = "${(hsv.second * 100).roundToInt()}%",
+                        accessibilityLabel = stringResource(R.string.slider_sat),
+                        enabled = enabled,
+                        accentColor = fullHue,
+                        thumbColor = Color(state.screenRgbConfig.primaryColorArgb),
+                        trackGradient = listOf(Color.White, fullHue),
+                        trackHeight = sliderHeight,
+                        onValueChange = { s ->
+                            onUpdateScreenRgbConfig {
+                                it.copy(useKelvin = false, primaryColorArgb = ColorUtils.hsvToArgb(hsv.first, s, 1f))
+                            }
+                        }
+                    )
+                }
+            }
+
+            UiModeTab.MIC_SYNC -> VerticalInstrumentSlider(
+                value = state.micSyncConfig.threshold,
+                valueRange = 0.05f..0.9f,
+                label = stringResource(R.string.slider_thresh),
+                valueText = "${(state.micSyncConfig.threshold * 100).roundToInt()}%",
+                accessibilityLabel = stringResource(R.string.slider_thresh),
+                enabled = enabled,
+                accentColor = MaterialTheme.colorScheme.primary,
+                trackHeight = sliderHeight,
+                onValueChange = { v -> onUpdateMicSyncConfig { it.copy(threshold = v) } }
+            )
+
+            UiModeTab.SEQUENCE -> VerticalInstrumentSlider(
+                value = if (state.customLoop) 1f else 0f,
+                valueRange = 0f..1f,
+                label = stringResource(R.string.slider_loop),
+                valueText = if (state.customLoop) "ON" else "OFF",
+                accessibilityLabel = stringResource(R.string.sequence_loop_label),
+                enabled = enabled,
+                accentColor = MaterialTheme.colorScheme.primary,
+                trackHeight = sliderHeight,
+                onValueChange = { onCustomLoopChange(it >= 0.5f) }
+            )
+        }
+    }
 }
 
 @Composable
-private fun ControlsPanel(
+private fun ModeBottomDock(
     state: FlasherState,
     hasMicPermission: Boolean,
-    controlsEnabled: Boolean,
-    showNotificationBanner: Boolean,
-    onSelectTab: (UiModeTab) -> Unit,
-    onStrengthChange: (Int) -> Unit,
-    onFrequencyPreviewChange: (Float) -> Unit,
-    onFrequencyCommit: () -> Unit,
-    onSelectPreset: (Float) -> Unit,
-    onDutyPreviewChange: (Float) -> Unit,
-    onDutyCommit: () -> Unit,
+    enabled: Boolean,
+    draftSeqDurationMs: Float,
+    onSelectStrobePreset: (Float) -> Unit,
     onTapTempo: () -> Unit,
     onUpdateMorseConfig: ((MorseConfig) -> MorseConfig) -> Unit,
     onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
     onLaunchScreenRgb: () -> Unit,
     onLaunchNightVision: () -> Unit,
     onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
-    onAddCustomStep: (TimedStep) -> Unit,
-    onRemoveCustomStep: (Int) -> Unit,
-    onResetCustomSteps: () -> Unit,
-    onCustomLoopChange: (Boolean) -> Unit,
     onRequestMicPermission: () -> Unit,
-    onApplySavedPreset: (SavedPreset) -> Unit,
-    onDeleteSavedPreset: (String) -> Unit,
-    onOpenSavePresetDialog: () -> Unit,
-    onAutoOffChange: (Long?) -> Unit,
-    onRequestNotifications: () -> Unit
+    onAddCustomStep: (TimedStep) -> Unit,
+    onCustomLoopChange: (Boolean) -> Unit,
+    onOpenColorPicker: () -> Unit,
+    onOpenMorseEdit: () -> Unit,
+    onOpenSoundOptions: () -> Unit,
+    onOpenSequenceEdit: () -> Unit
 ) {
-    // Auto-scrolling mode strip keeps active tab visible after shortcuts/presets.
-    val tabListState = rememberLazyListState()
-    LaunchedEffect(state.selectedTab) {
-        tabListState.animateScrollToItem(state.selectedTab.ordinal)
-    }
+    val haptics = LocalHapticFeedback.current
 
-    LazyRow(
-        state = tabListState,
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
     ) {
-        items(UiModeTab.entries) { tab ->
-            val label = when (tab) {
-                UiModeTab.STEADY -> stringResource(R.string.mode_steady)
-                UiModeTab.STROBE -> stringResource(R.string.mode_strobe)
-                UiModeTab.MORSE -> stringResource(R.string.mode_morse)
-                UiModeTab.SCREEN_RGB -> stringResource(R.string.mode_screen_rgb)
-                UiModeTab.MIC_SYNC -> stringResource(R.string.mode_mic_sync)
-                UiModeTab.SEQUENCE -> stringResource(R.string.mode_sequence)
-            }
-            val icon = when (tab) {
-                UiModeTab.STEADY -> Icons.Filled.FlashlightOn
-                UiModeTab.STROBE -> Icons.Filled.Bolt
-                UiModeTab.MORSE -> Icons.Filled.Sos
-                UiModeTab.SCREEN_RGB -> Icons.Filled.Palette
-                UiModeTab.MIC_SYNC -> Icons.Filled.GraphicEq
-                UiModeTab.SEQUENCE -> Icons.Filled.Tune
-            }
-            FilterChip(
-                selected = state.selectedTab == tab,
-                enabled = controlsEnabled,
-                onClick = { onSelectTab(tab) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            when (state.selectedTab) {
+                UiModeTab.STEADY -> Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (state.supportsTorchStrength) {
+                            stringResource(R.string.steady_strength_value, state.steadyStrengthLevel, state.maxStrengthLevel)
+                        } else {
+                            stringResource(R.string.steady_single_level_note)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                },
-                label = { Text(label) },
-                modifier = Modifier.semantics { contentDescription = label }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    DockActionPill(
+                        text = stringResource(R.string.rgb_effect_night_red),
+                        icon = Icons.Filled.NightlightRound,
+                        tint = NightVisionRed,
+                        enabled = enabled,
+                        onClick = onLaunchNightVision
+                    )
+                }
+
+                UiModeTab.STROBE -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FlashMode.strobePresets.forEach { preset ->
+                                val selected = abs(state.selectedStrobeHz - preset.frequencyHz) < 0.08f
+                                val text = if (preset.frequencyHz % 1f == 0f) {
+                                    "${preset.frequencyHz.toInt()}Hz"
+                                } else {
+                                    "${preset.frequencyHz}Hz"
+                                }
+                                DockPill(
+                                    text = text,
+                                    selected = selected,
+                                    enabled = enabled,
+                                    onClick = { onSelectStrobePreset(preset.frequencyHz) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        DockActionPill(
+                            text = stringResource(R.string.strobe_tap_tempo),
+                            icon = Icons.Filled.TouchApp,
+                            enabled = enabled,
+                            onClick = {
+                                if (state.userPrefs.hapticsEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onTapTempo()
+                            }
+                        )
+                    }
+                }
+
+                UiModeTab.MORSE -> {
+                    val preview = remember(state.morseConfig.message) {
+                        MorseEncoder.encodeToPreview(state.morseConfig.message)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = preview.morseText.ifEmpty { stringResource(R.string.morse_preview_empty) },
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        DockActionPill(
+                            text = stringResource(R.string.action_edit_message),
+                            icon = Icons.Filled.Edit,
+                            enabled = enabled,
+                            onClick = onOpenMorseEdit
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        MorseEncoder.builtInPresets.forEach { (label, msg) ->
+                            DockPill(
+                                text = label,
+                                selected = state.morseConfig.message.equals(msg, ignoreCase = true),
+                                enabled = enabled,
+                                onClick = { onUpdateMorseConfig { it.copy(message = msg) } }
+                            )
+                        }
+                    }
+                }
+
+                UiModeTab.SCREEN_RGB -> {
+                    // Instant 1-tap visual color swatches + 2D Color Wheel trigger!
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val wheelCd = stringResource(R.string.cd_open_color_picker)
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                .semantics { contentDescription = wheelCd }
+                                .clickable(enabled = enabled, onClick = onOpenColorPicker),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+
+                        quickSwatches.forEach { swatch ->
+                            val isSelected = if (swatch.useKelvin) {
+                                state.screenRgbConfig.useKelvin && abs(state.screenRgbConfig.kelvin - swatch.kelvin) < 250f
+                            } else {
+                                !state.screenRgbConfig.useKelvin && state.screenRgbConfig.primaryColorArgb == swatch.argb
+                            }
+                            val cd = stringResource(R.string.cd_color_swatch, swatch.name)
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(swatch.argb))
+                                    .border(
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = CircleShape
+                                    )
+                                    .semantics { contentDescription = cd }
+                                    .clickable(enabled = enabled) {
+                                        onUpdateScreenRgbConfig {
+                                            if (swatch.useKelvin) {
+                                                it.copy(useKelvin = true, kelvin = swatch.kelvin, effect = ScreenRgbEffect.SOLID)
+                                            } else {
+                                                it.copy(useKelvin = false, primaryColorArgb = swatch.argb)
+                                            }
+                                        }
+                                    }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ScreenRgbEffect.entries.forEach { effect ->
+                                val label = when (effect) {
+                                    ScreenRgbEffect.SOLID -> stringResource(R.string.rgb_effect_solid)
+                                    ScreenRgbEffect.BREATHING -> stringResource(R.string.rgb_effect_breathing)
+                                    ScreenRgbEffect.RAINBOW -> stringResource(R.string.rgb_effect_rainbow)
+                                    ScreenRgbEffect.CANDLE_FLICKER -> stringResource(R.string.rgb_effect_candle)
+                                    ScreenRgbEffect.SIREN -> stringResource(R.string.rgb_effect_siren)
+                                    ScreenRgbEffect.DUAL_SPLIT -> stringResource(R.string.rgb_effect_dual_split)
+                                    ScreenRgbEffect.NIGHT_RED -> stringResource(R.string.rgb_effect_night_red)
+                                }
+                                DockPill(
+                                    text = label,
+                                    selected = state.screenRgbConfig.effect == effect,
+                                    enabled = enabled,
+                                    onClick = { onUpdateScreenRgbConfig { it.copy(effect = effect) } }
+                                )
+                            }
+                        }
+                        DockActionPill(
+                            text = stringResource(R.string.action_edit_color),
+                            icon = Icons.Filled.Palette,
+                            enabled = enabled,
+                            onClick = onOpenColorPicker
+                        )
+                        IconButton(
+                            onClick = onLaunchScreenRgb,
+                            enabled = enabled,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.OpenInFull,
+                                contentDescription = stringResource(R.string.rgb_launch_fullscreen),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                UiModeTab.MIC_SYNC -> Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutputTarget.entries.forEach { target ->
+                            val allowed = state.hasFlashUnit || target == OutputTarget.SCREEN
+                            val label = when (target) {
+                                OutputTarget.TORCH -> stringResource(R.string.target_torch)
+                                OutputTarget.SCREEN -> stringResource(R.string.target_screen)
+                                OutputTarget.BOTH -> stringResource(R.string.target_both)
+                            }
+                            DockPill(
+                                text = label,
+                                selected = state.micSyncConfig.target == target,
+                                enabled = enabled && allowed,
+                                onClick = { onUpdateMicSyncConfig { it.copy(target = target) } }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    if (!hasMicPermission) {
+                        DockActionPill(
+                            text = stringResource(R.string.permission_allow),
+                            enabled = enabled,
+                            onClick = onRequestMicPermission
+                        )
+                    } else if (state.micSyncConfig.target != OutputTarget.TORCH) {
+                        IconButton(
+                            onClick = onLaunchScreenRgb,
+                            enabled = enabled,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.OpenInFull,
+                                contentDescription = stringResource(R.string.mic_open_screen_rgb),
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    DockActionPill(
+                        text = stringResource(R.string.action_sound_options),
+                        icon = Icons.Filled.Tune,
+                        enabled = enabled,
+                        onClick = onOpenSoundOptions
+                    )
+                }
+
+                UiModeTab.SEQUENCE -> {
+                    val roundedMs = ((draftSeqDurationMs / 50f).roundToLong() * 50L).coerceIn(
+                        CustomPattern.MIN_STEP_DURATION_MS,
+                        CustomPattern.MAX_STEP_DURATION_MS
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        state.customSteps.forEach { step ->
+                            DockPill(
+                                text = "${if (step.isOn) "ON" else "OFF"} ${step.durationMs}ms",
+                                selected = step.isOn,
+                                enabled = false,
+                                onClick = {}
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DockActionPill(
+                                text = stringResource(R.string.sequence_add_on),
+                                enabled = enabled && state.customSteps.size < CustomPattern.MAX_STEPS,
+                                onClick = { onAddCustomStep(TimedStep(isOn = true, durationMs = roundedMs)) }
+                            )
+                            DockActionPill(
+                                text = stringResource(R.string.sequence_add_off),
+                                enabled = enabled && state.customSteps.size < CustomPattern.MAX_STEPS,
+                                onClick = { onAddCustomStep(TimedStep(isOn = false, durationMs = roundedMs)) }
+                            )
+                        }
+                        DockActionPill(
+                            text = stringResource(R.string.action_edit_steps),
+                            icon = Icons.Filled.Edit,
+                            enabled = enabled,
+                            onClick = onOpenSequenceEdit
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedPresetsStrip(
+    presets: List<SavedPreset>,
+    enabled: Boolean,
+    onApply: (SavedPreset) -> Unit,
+    onOpenManager: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        DockActionPill(
+            text = stringResource(R.string.action_manage_presets),
+            icon = Icons.Filled.BookmarkAdd,
+            enabled = enabled,
+            onClick = onOpenManager
+        )
+        presets.forEach { preset ->
+            DockPill(
+                text = preset.name,
+                selected = false,
+                enabled = enabled,
+                onClick = { onApply(preset) }
             )
         }
     }
+}
 
-    when (state.selectedTab) {
-        UiModeTab.STEADY -> SteadyControlCard(
-            state = state,
-            onStrengthChange = onStrengthChange,
-            onOpenNightVision = onLaunchNightVision,
-            enabled = controlsEnabled
-        )
-
-        UiModeTab.STROBE -> StrobeControlCard(
-            state = state,
-            onFrequencyPreviewChange = onFrequencyPreviewChange,
-            onFrequencyCommit = onFrequencyCommit,
-            onSelectPreset = onSelectPreset,
-            onDutyPreviewChange = onDutyPreviewChange,
-            onDutyCommit = onDutyCommit,
-            onTapTempo = onTapTempo,
-            enabled = controlsEnabled
-        )
-
-        UiModeTab.MORSE -> MorseControlCard(
-            state = state,
-            onUpdateConfig = onUpdateMorseConfig,
-            enabled = controlsEnabled
-        )
-
-        UiModeTab.SCREEN_RGB -> ScreenRgbControlCard(
-            state = state,
-            onUpdateConfig = onUpdateScreenRgbConfig,
-            onLaunchFullscreen = onLaunchScreenRgb,
-            enabled = controlsEnabled
-        )
-
-        UiModeTab.MIC_SYNC -> MicSyncControlCard(
-            state = state,
-            hasMicPermission = hasMicPermission,
-            onRequestMicPermission = onRequestMicPermission,
-            onUpdateConfig = onUpdateMicSyncConfig,
-            onOpenScreenRgb = onLaunchScreenRgb,
-            enabled = controlsEnabled
-        )
-
-        UiModeTab.SEQUENCE -> SequenceControlCard(
-            state = state,
-            onAddStep = onAddCustomStep,
-            onRemoveStep = onRemoveCustomStep,
-            onResetSteps = onResetCustomSteps,
-            onLoopChange = onCustomLoopChange,
-            enabled = controlsEnabled
-        )
-    }
-
-    SavedPresetsBar(
-        presets = state.savedPresets,
-        enabled = controlsEnabled,
-        onApply = onApplySavedPreset,
-        onDelete = onDeleteSavedPreset,
-        onOpenSaveDialog = onOpenSavePresetDialog
-    )
-
-    // Auto-Off Timer Bar
+@Composable
+private fun DockPill(
+    text: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .border(
+                width = 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(999.dp)
+            )
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(enabled = enabled, onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.Timer,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.timer_label),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-
-                val remaining = state.autoOffRemainingMs
-                if (remaining != null && remaining > 0L) {
-                    Text(
-                        text = stringResource(R.string.timer_remaining, formatCountdown(remaining)),
-                        style = NumericTextStyle,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FlashMode.autoOffOptionsMs.forEach { optionMs ->
-                    val label = if (optionMs == null) {
-                        stringResource(R.string.timer_off)
-                    } else {
-                        stringResource(R.string.timer_minutes, (optionMs / 60_000L).toInt())
-                    }
-                    FilterChip(
-                        selected = state.autoOffDurationMs == optionMs,
-                        enabled = controlsEnabled,
-                        onClick = { onAutoOffChange(optionMs) },
-                        label = { Text(label) }
-                    )
-                }
-            }
-        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
     }
+}
 
-    if (showNotificationBanner) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer
+@Composable
+private fun DockActionPill(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    tint: Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Notifications,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.permission_notifications_title),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        Text(
-                            text = stringResource(R.string.permission_notifications_body),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                        )
-                    }
-                }
-                TextButton(onClick = onRequestNotifications) {
-                    Text(stringResource(R.string.permission_allow))
-                }
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(14.dp)
+                )
             }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
         }
     }
 }
@@ -859,25 +1706,31 @@ private fun formatCountdown(remainingMs: Long): String {
     return String.format(Locale.US, "%02d:%02d", minutes, seconds)
 }
 
-@Preview(showBackground = true, widthDp = 390, heightDp = 820)
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
-private fun MainScreenDarkPreview() {
+private fun MainScreenDialDarkPreview() {
     AppTheme(themeMode = ThemeMode.DARK) {
         Surface(color = MaterialTheme.colorScheme.background) {
             MainScreenContent(
                 state = FlasherState(
-                    activeMode = FlashMode.Morse(),
-                    selectedTab = UiModeTab.MORSE,
-                    isTorchLit = true
+                    activeMode = FlashMode.Strobe(frequencyHz = 4.0f),
+                    selectedTab = UiModeTab.STROBE,
+                    selectedStrobeHz = 4.0f,
+                    isTorchLit = true,
+                    savedPresets = listOf(
+                        SavedPreset("1", "Bike 3Hz", PresetKind.STROBE, strobeHz = 3f),
+                        SavedPreset("2", "SOS", PresetKind.MORSE)
+                    )
                 ),
                 hasMicPermission = true,
-                showNotificationBanner = false,
+                draftSeqDurationMs = 250f,
+                onDraftSeqDurationChange = {},
                 onTogglePower = {},
                 onSelectTab = {},
                 onStrengthChange = {},
                 onFrequencyPreviewChange = {},
                 onFrequencyCommit = {},
-                onSelectPreset = {},
+                onSelectStrobePreset = {},
                 onDutyPreviewChange = {},
                 onDutyCommit = {},
                 onTapTempo = {},
@@ -886,18 +1739,19 @@ private fun MainScreenDarkPreview() {
                 onLaunchScreenRgb = {},
                 onLaunchNightVision = {},
                 onUpdateMicSyncConfig = {},
-                onAddCustomStep = {},
-                onRemoveCustomStep = {},
-                onResetCustomSteps = {},
-                onCustomLoopChange = {},
                 onRequestMicPermission = {},
-                onApplySavedPreset = {},
-                onDeleteSavedPreset = {},
-                onOpenSavePresetDialog = {},
+                onAddCustomStep = {},
+                onCustomLoopChange = {},
+                onApplyPreset = {},
                 onAutoOffChange = {},
+                onCycleAutoOff = {},
                 onToggleLock = {},
                 onOpenSettings = {},
-                onRequestNotifications = {}
+                onOpenColorPicker = {},
+                onOpenMorseEdit = {},
+                onOpenSoundOptions = {},
+                onOpenSequenceEdit = {},
+                onOpenPresetManager = {}
             )
         }
     }

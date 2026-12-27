@@ -1,36 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
 
-    <!-- The Dark Button Surface -->
+    <!-- Outer anodized reflector housing rings (strictly inside 66/108 safe zone: d=58) -->
     <path
-        android:fillColor="#1E1E1E"
-        android:pathData="M12,1 C5.925,1 1,5.925 1,12 C1,18.075 5.925,23 12,23 C18.075,23 23,18.075 23,12 C23,5.925 18.075,1 12,1 Z" />
+        android:fillColor="#FF0F0F0F"
+        android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF2D2D2D" />
 
-    <!-- The Simulated Neon Glow (Outer Ring - Semi Transparent) -->
     <path
-        android:strokeWidth="2.5"
-        android:strokeColor="#4400E5FF"
-        android:pathData="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z" />
+        android:fillColor="#FF171717"
+        android:pathData="M54,30.5 A23.5,23.5 0 1,0 54,77.5 A23.5,23.5 0 1,0 54,30.5 Z"
+        android:strokeWidth="1.1"
+        android:strokeColor="#FF363636" />
 
-    <!-- The Solid LED Ring -->
     <path
-        android:strokeWidth="1"
-        android:strokeColor="#00E5FF"
-        android:pathData="M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z" />
+        android:fillColor="#FF1F1A17"
+        android:pathData="M54,35.8 A18.2,18.2 0 1,0 54,72.2 A18.2,18.2 0 1,0 54,35.8 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#8CFF6B35" />
 
-    <!-- The Simulated Neon Glow (Lightning Bolt - Semi Transparent) -->
+    <!-- Glowing copper-amber LED emitter core -->
+    <path android:pathData="M54,41 A13,13 0 1,0 54,67 A13,13 0 1,0 54,41 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="52"
+                android:centerY="51"
+                android:gradientRadius="15"
+                android:type="radial">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.32" android:color="#FFFFD0B2" />
+                <item android:offset="0.72" android:color="#FFFF6B35" />
+                <item android:offset="1" android:color="#FFB83B0F" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle glass reflection arc -->
     <path
-        android:strokeWidth="3"
-        android:strokeColor="#4400E5FF"
-        android:strokeLineJoin="round"
-        android:pathData="M10.5,4.5 L4.5,14.5 H10.5 L8.5,21.5 L19.5,9.5 H12.5 L14.5,4.5 Z" />
+        android:pathData="M45.8,48.2 A10.2,10.2 0 0,1 60.5,46.2"
+        android:strokeWidth="1.9"
+        android:strokeColor="#B3FFFFFF"
+        android:strokeLineCap="round" />
 
-    <!-- The Solid Lightning Bolt -->
+    <!-- 6 precision index ticks around housing (teal mark at top) -->
     <path
-        android:fillColor="#00E5FF"
-        android:pathData="M10.5,4.5 L4.5,14.5 H10.5 L8.5,21.5 L19.5,9.5 H12.5 L14.5,4.5 Z" />
-
+        android:pathData="M54,22.4 L54,25.2"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FF4FDBC8"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M81.3,38.2 L78.9,39.6"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF555555"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M81.3,69.8 L78.9,68.4"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF555555"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M54,85.6 L54,82.8"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF555555"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M26.7,69.8 L29.1,68.4"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF555555"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M26.7,38.2 L29.1,39.6"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FF555555"
+        android:strokeLineCap="round" />
 </vector>
