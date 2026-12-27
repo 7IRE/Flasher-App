@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | **Spec ID** | `007` |
-| **Status** | `Implemented (Pending Real-Device Verification)` |
-| **Target Version** | `V2.1.0` (`feat/ui-v2-dial`) |
+| **Status** | `Shipped (V2.1.0)` |
+| **Target Version** | `V2.1.0` (`versionCode = 3`) |
 | **Related Issues** | `UI-001`–`UI-008` refinement, Play Store launch |
 | **Last Updated** | `2026-12-27` |
 
@@ -58,11 +58,13 @@ The V2.0.0 stacked-card dashboard works reliably, but feels like a generic setti
 
 ## 4. Acceptance Criteria
 
-- [x] Fits cleanly without horizontal overflow on `360 dp` width and without vertical clipping on `640–720 dp` phones *(layout math verified; real-device pass tracked in `BUILD-003`)*.
-- [x] All 6 modes visible simultaneously around the dial; active Power Core never scrolls off-screen.
-- [x] Color Wheel, Swatches, Hex input, Kelvin fill, and Dual Split all update the live dial halo immediately.
-- [x] `Siren` and `> 3 Hz` Strobe both trigger distinct crimson warning badge + one-time confirmation dialog.
-- [x] Saved Presets support Save, Apply, **Rename**, and Delete.
-- [x] Concept T3 adaptive icon stays fully inside 66/108 safe zone with a clean silhouette `<monochrome>` layer.
+- [x] Fits cleanly without horizontal overflow on `360 dp` width, flex-scales pill/swatch rows across full width, and scrolls right pane safely on short landscape screens.
+- [x] All 6 modes visible simultaneously around the dial; active Power Core never scrolls off-screen and stays pinned at the exact same portrait position across all 6 modes.
+- [x] Consistent left/right slider fills across quantitative modes; full-track spectrum gradients reserved for `SCREEN_RGB` color pickers.
+- [x] Smooth draw-phase 1:1 rotary dial drag with relative grab, 8° hysteresis dead-zone, spring detent snap, bezel ticks, deferred live IPC mid-drag, and coordinated leaf-level transitions.
+- [x] Color Wheel, Swatches, Hex input, Kelvin fill, and Dual Split all update the live dial halo immediately (with `0..359°` hue preservation).
+- [x] `Siren` and `> 3 Hz` Strobe both trigger distinct crimson warning badge + one-time confirmation dialog (skipped when opening fullscreen from Sound Sync).
+- [x] Saved Presets support Save, Apply, **Rename**, and Delete (guarded by Control Lock).
+- [x] Concept T3 adaptive icon stays fully inside 66/108 safe zone with a clean `evenOdd` silhouette `<monochrome>` layer.
 - [x] `PRIVACY.md` present and linked from Settings.
-- [x] Zero lint errors (`ObsoleteSdkInt` cleared by moving `mipmap-anydpi-v26` → `mipmap-anydpi`), all 57 unit tests pass, R8 release builds cleanly (1.51 MB).
+- [x] Zero lint errors/warnings (`ObsoleteSdkInt` and `UnusedResources` cleared), all 58 unit tests pass, R8 release builds cleanly (~1.6 MB).

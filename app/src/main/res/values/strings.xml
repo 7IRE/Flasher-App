@@ -211,7 +211,7 @@
     <string name="settings_battery_guard_desc">Automatically stops the light when battery reaches this level while unplugged.</string>
     <string name="settings_reset_warning">Reset photosensitive warning</string>
     <string name="settings_reset_warning_done">Warning reset</string>
-    <string name="settings_version">Flasher V2.1 (Interactive OLED Dial)</string>
+    <string name="settings_version">Flasher V2.1.0 (Interactive OLED Dial)</string>
 
     <!-- Accessibility & controls -->
     <string name="cd_power_button">Power</string>

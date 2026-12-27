@@ -9,11 +9,11 @@ Welcome! This file tells any AI coding agent or human contributor what **Flasher
 - **App Name**: Flasher (`com.its7ire.flasher`)
 - **Platform**: Android (Kotlin, Jetpack Compose, Material 3, Camera2 Torch API)
 - **SDK Config**: `minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`, Java 11 (JDK 21 toolchain)
-- **Version**: **`2.0.0`** (`versionCode = 2`), R8 release optimization enabled (~1.6 MB signed APK)
-- **Current State**: **V2.0.0 Shipped on `master`**
-  - All 4 rework phases (`001`–`005`) plus 22 post-rework audit fixes are merged and tagged **`V2.0.0`**.
+- **Version**: **`2.1.0`** (`versionCode = 3`), R8 release optimization enabled (~1.6 MB APK)
+- **Current State**: **V2.1.0 Shipped on `master`**
+  - All 4 rework phases (`001`–`005`), 22 audit fixes (`V2.0.0`), and the **True OLED Interactive Dial UI + Color Wheel + Concept T3 Torch Icon + performance polish (`007`, `V2.1.0`)** are merged and tagged **`V2.1.0`**.
   - The original legacy V1.0 codebase remains preserved at git tag **`V0.0.1`** (`4ab8c3b`) — **do not move or delete `V0.0.1`**.
-  - Automated verification: **51 passing unit tests** across 12 suites, `lintDebug` & `lintVitalRelease` clean (0 errors), GitHub Actions CI active.
+  - Automated verification: **58 passing unit tests** across 12 suites, `lintDebug` & `lintVitalRelease` clean (0 errors, 0 warnings, 0 `ObsoleteSdkInt`, 0 `UnusedResources`), GitHub Actions CI active.
 
 ---
 
@@ -22,7 +22,7 @@ Welcome! This file tells any AI coding agent or human contributor what **Flasher
 Always follow this loop for any code change:
 
 1. **Pick an item** from [`issue.md`](./issue.md) or [`docs/specs/003-features-roadmap.md`](./docs/specs/003-features-roadmap.md) (Post-V2.0.0 Backlog).
-2. **Read its spec** in [`docs/specs/`](./docs/specs/) (`001`–`006`). If no spec exists for your change, copy [`docs/specs/_template.md`](./docs/specs/_template.md) and write one first.
+2. **Read its spec** in [`docs/specs/`](./docs/specs/) (`001`–`007`). If no spec exists for your change, copy [`docs/specs/_template.md`](./docs/specs/_template.md) and write one first.
 3. **Plan before editing**: state exact files, tests, and edge cases. Get review/alignment if the change affects permissions, FGS types, or public UX.
 4. **Implement cleanly** following the guardrails in Section 5.
 5. **Verify**: run build, unit tests, and lint (commands in Section 3).
@@ -36,7 +36,7 @@ Always follow this loop for any code change:
 # Build debug APK
 ./gradlew assembleDebug
 
-# Run all 51 local unit tests
+# Run all 58 local unit tests
 ./gradlew testDebugUnitTest
 
 # Run Android Lint checks
@@ -63,8 +63,7 @@ Phases 1–4 are complete in `V2.0.0`. Prioritize from here unless the user dire
    - Add Compose UI tests for mode switching, Control Lock hold-to-unlock, theme switching, photosensitive warning dialog, and TalkBack semantics labels.
 3. **UX & Feature Polish (Specs `004` & `005`)**
    - Morse: wire UI toggles for `audioSidetoneEnabled` / `hapticEnabled`, Pause/Restart controls, and active character highlighting in the preview box.
-   - Screen RGB: optional Hex color input, OLED max-white heat/power hint, and `CustomPattern` preset step preview.
-   - Saved Presets: add inline rename action alongside save/apply/delete.
+   - Screen RGB: `CustomPattern` preset step preview *(Hex input, OLED heat hint, and inline preset rename shipped in `V2.1.0`)*.
 4. **Optional Deferred Feature (`docs/specs/006-call-notification-alerts.md`)**
    - Opt-in incoming call / notification flash alerts (keep out of the default manifest unless gated behind explicit user opt-in / flavor).
 
@@ -89,15 +88,17 @@ Phases 1–4 are complete in `V2.0.0`. Prioritize from here unless the user dire
 
 | Path | Purpose |
 | --- | --- |
-| [`README.md`](./README.md) | Shipped V2.0.0 overview, exact file tree, connection diagram, permissions & quickstart |
-| [`issue.md`](./issue.md) | Audited legacy issue backlog (`29/31` resolved in `V2.0.0`) |
+| [`README.md`](./README.md) | Shipped V2.1.0 overview, exact file tree, connection diagram, permissions & quickstart |
+| [`PRIVACY.md`](./PRIVACY.md) | Play Store-ready offline / RAM-only privacy policy |
+| [`issue.md`](./issue.md) | Audited legacy issue backlog (`29/31` resolved; `58` unit tests passing) |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Branching, commits, PR checklist |
 | [`docs/specs/001-torch-backend-reliability.md`](./docs/specs/001-torch-backend-reliability.md) | Backend, `TorchController`, `FlasherService`, FGS Option A |
 | [`docs/specs/002-ui-redesign.md`](./docs/specs/002-ui-redesign.md) | Dark-first OLED + optional Light UI & accessibility |
-| [`docs/specs/003-features-roadmap.md`](./docs/specs/003-features-roadmap.md) | Complete phased feature roadmap & post-V2.0.0 backlog |
+| [`docs/specs/003-features-roadmap.md`](./docs/specs/003-features-roadmap.md) | Complete phased feature roadmap & backlog |
 | [`docs/specs/004-screen-rgb-and-mic-sync.md`](./docs/specs/004-screen-rgb-and-mic-sync.md) | Screen RGB, Photo Fill-Light & Mic Sync |
 | [`docs/specs/005-morse-code-flasher.md`](./docs/specs/005-morse-code-flasher.md) | Configurable Morse code encoder & player |
 | [`docs/specs/006-call-notification-alerts.md`](./docs/specs/006-call-notification-alerts.md) | Deferred opt-in call & notification flash alerts |
+| [`docs/specs/007-interactive-dial-ui.md`](./docs/specs/007-interactive-dial-ui.md) | True OLED Interactive Dial UI, Color Wheel & T3 Torch Icon (`V2.1.0`) |
 | [`docs/specs/_template.md`](./docs/specs/_template.md) | Template for new specs |
 
 ---

@@ -33,7 +33,7 @@ The rear camera LED is single-color and unavailable on flashless devices (tablet
 ### Functional Requirements
 - **RGB-1 (Fullscreen Override)**: Enters fullscreen immersive mode with `window.attributes.screenBrightness = 1.0f` (configurable via vertical swipe gesture; **always restored** to previous value on exit) and `FLAG_KEEP_SCREEN_ON`.
 - **RGB-2 (Color Controls)**:
-  - HSV sliders (derived from `screenRgbConfig` via `ColorUtils.argbToHsv()`); optional Hex input queued post-V2.0.0.
+  - **HSV Color Wheel + `#HEX` input** (`ColorPickerSheet`) alongside Kelvin Fill & Dual Split *(shipped in `V2.1.0` — see [`007-interactive-dial-ui.md`](./007-interactive-dial-ui.md))*.
   - **Photography Fill-Light Mode**: Kelvin temperature slider (`2000K` candle → `3200K` warm → `5500K` daylight → `6500K` neutral → `9000K` cool) plus subtle green/magenta **tint** slider.
   - **Night Vision Shortcut**: Instant dim deep-red (`#8B0000`) at low screen brightness (`0.05–0.5f`).
 - **RGB-3 (Dual-Color Split Screen)**: Horizontal or vertical two-color gradient with adjustable blend/split position and optional swap/rotate.
@@ -47,7 +47,7 @@ The rear camera LED is single-color and unavailable on flashless devices (tablet
   - Tap screen to toggle minimal overlay controls; `BackHandler` closes cleanly unless locked.
   - Vertical swipe adjusts screen brightness smoothly with live `%` readout.
   - Compatible with **Control Lock** (`ControlLockBanner` rendered when locked) and **Sleep Fade** (gradual brightness ramp-down over last 30s of auto-off timer across all effects incl. `SIREN` & `DUAL_SPLIT`).
-- **RGB-6 (OLED Note — Post-V2.0.0)**: Optional subtle hint when running full-white at max brightness for extended durations to respect screen heat/power.
+- **RGB-6 (OLED Note — Shipped in `V2.1.0`)**: Subtle hint displayed in `ScreenRgbOverlay` when running full-white at `>= 85%` brightness to respect screen heat/power.
 
 ---
 
