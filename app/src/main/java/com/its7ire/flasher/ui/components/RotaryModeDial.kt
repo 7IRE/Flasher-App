@@ -1,7 +1,9 @@
 package com.its7ire.flasher.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -25,9 +27,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +63,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 private data class DialSlot(
     val tab: UiModeTab,
@@ -116,17 +120,20 @@ fun RotaryModeDial(
 
     val activeSlot = dialSlots.firstOrNull { it.tab == selectedTab } ?: dialSlots.first()
     val runningSlot = activeModeTab?.let { tab -> dialSlots.firstOrNull { it.tab == tab } }
-    // Keep shortest-path angular rotation so 300° <-> 0° steps 60° instead of spinning 300°.
-    var targetPointerAngle by remember { mutableFloatStateOf(activeSlot.angleDeg) }
-    LaunchedEffect(activeSlot.angleDeg) {
-        val delta = ((activeSlot.angleDeg - targetPointerAngle) % 360f + 540f) % 360f - 180f
-        targetPointerAngle += delta
+    val coroutineScope = rememberCoroutineScope()
+    val pointerAngle = remember { Animatable(activeSlot.angleDeg) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    // Smoothly spring to the active detent when switched by tap/preset/external state.
+    LaunchedEffect(activeSlot.angleDeg, isDragging) {
+        if (!isDragging) {
+            val delta = ((activeSlot.angleDeg - pointerAngle.value) % 360f + 540f) % 360f - 180f
+            pointerAngle.animateTo(
+                targetValue = pointerAngle.value + delta,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)
+            )
+        }
     }
-    val animatedAngle by animateFloatAsState(
-        targetValue = targetPointerAngle,
-        animationSpec = tween(durationMillis = 180),
-        label = "DialPointerAngle"
-    )
     val glowStrength by animateFloatAsState(
         targetValue = when {
             secondaryHaloColor != null -> 0.85f
@@ -175,15 +182,37 @@ fun RotaryModeDial(
                 val cx = size.width / 2f
                 val cy = size.height / 2f
                 detectDragGestures(
-                    onDragStart = {
+                    onDragStart = { startOffset ->
+                        if (hypot(startOffset.x - cx, startOffset.y - cy) < minDragRadiusPx) return@detectDragGestures
+                        isDragging = true
                         lastDraggedSlot = dialSlots.indexOfFirst { it.tab == latestSelectedTab }
+                        var deg = (atan2(startOffset.x - cx, -(startOffset.y - cy)) * (180.0 / PI)).toFloat()
+                        if (deg < 0f) deg += 360f
+                        val delta = ((deg - pointerAngle.value) % 360f + 540f) % 360f - 180f
+                        coroutineScope.launch {
+                            pointerAngle.snapTo(pointerAngle.value + delta)
+                        }
+                    },
+                    onDragEnd = {
+                        if (!isDragging) return@detectDragGestures
+                        isDragging = false
+                    },
+                    onDragCancel = {
+                        if (!isDragging) return@detectDragGestures
+                        isDragging = false
                     },
                     onDrag = { change, _ ->
                         val pos = change.position
                         if (hypot(pos.x - cx, pos.y - cy) < minDragRadiusPx) return@detectDragGestures
+                        isDragging = true
                         change.consume()
                         var deg = (atan2(pos.x - cx, -(pos.y - cy)) * (180.0 / PI)).toFloat()
                         if (deg < 0f) deg += 360f
+                        // Continuous 1:1 rotation with shortest-delta accumulation (zero jump across 0°/360°).
+                        val delta = ((deg - pointerAngle.value) % 360f + 540f) % 360f - 180f
+                        coroutineScope.launch {
+                            pointerAngle.snapTo(pointerAngle.value + delta)
+                        }
                         val idx = ((deg / 60f).roundToInt()) % dialSlots.size
                         if (idx != lastDraggedSlot) {
                             lastDraggedSlot = idx
@@ -265,7 +294,26 @@ fun RotaryModeDial(
                 style = Stroke(width = 1.dp.toPx())
             )
 
-            // Active glowing arc highlighting the inner ring near the selected mode.
+            // Rotating knurled tick marks around outer bezel for tactile feedback while dragging.
+            val currentAngle = pointerAngle.value
+            val tickOuter = radius - 3.dp.toPx()
+            val tickCount = 24
+            for (i in 0 until tickCount) {
+                val isMajor = (i % 4) == 0
+                val tickInner = tickOuter - if (isMajor) 5.dp.toPx() else 2.5.dp.toPx()
+                val rad = (currentAngle + i * (360f / tickCount) - 90f) * (PI / 180.0)
+                val cosR = cos(rad).toFloat()
+                val sinR = sin(rad).toFloat()
+                drawLine(
+                    color = if (isMajor) animatedAccent.copy(alpha = 0.5f) else surfaceBezelBorder.copy(alpha = 0.55f),
+                    start = Offset(center.x + cosR * tickInner, center.y + sinR * tickInner),
+                    end = Offset(center.x + cosR * tickOuter, center.y + sinR * tickOuter),
+                    strokeWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            // Active glowing arc & pointer dot tracking finger smoothly 1:1 while dragging.
             val innerRingR = (coreSize.toPx() / 2f) + 9.dp.toPx()
             drawCircle(
                 color = surfaceBezelBorder.copy(alpha = 0.6f),
@@ -275,12 +323,21 @@ fun RotaryModeDial(
             )
             drawArc(
                 color = animatedAccent.copy(alpha = if (isOn) 1f else 0.78f),
-                startAngle = animatedAngle - 90f - 28f,
+                startAngle = currentAngle - 90f - 28f,
                 sweepAngle = 56f,
                 useCenter = false,
                 topLeft = Offset(center.x - innerRingR, center.y - innerRingR),
                 size = Size(innerRingR * 2f, innerRingR * 2f),
                 style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+            )
+            val dotRad = (currentAngle - 90f) * (PI / 180.0)
+            drawCircle(
+                color = animatedAccent,
+                radius = 3.dp.toPx(),
+                center = Offset(
+                    x = center.x + cos(dotRad).toFloat() * innerRingR,
+                    y = center.y + sin(dotRad).toFloat() * innerRingR
+                )
             )
         }
 
