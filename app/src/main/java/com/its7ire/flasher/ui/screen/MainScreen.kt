@@ -7,12 +7,17 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,6 +75,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -444,7 +451,8 @@ internal fun MainScreenContent(
     } else {
         Color(state.screenRgbConfig.primaryColorArgb)
     }
-    val rawDialAccent = when (state.selectedTab) {
+    // Plain color passed down so leaf composables animate locally without recomposing the full screen.
+    val dialAccent = when (state.selectedTab) {
         UiModeTab.SCREEN_RGB -> if (state.screenRgbConfig.effect == ScreenRgbEffect.NIGHT_RED) {
             NightVisionRed
         } else {
@@ -481,12 +489,6 @@ internal fun MainScreenContent(
         UiModeTab.SEQUENCE -> MaterialTheme.colorScheme.secondary
         UiModeTab.STEADY -> MaterialTheme.colorScheme.primary
     }
-    // Single coordinated animated accent shared across ReadoutStrip, sliders, and RotaryModeDial.
-    val dialAccent by animateColorAsState(
-        targetValue = rawDialAccent,
-        animationSpec = tween(durationMillis = 160),
-        label = "ScreenAccent"
-    )
 
     val secondaryHaloColor = if (
         state.selectedTab == UiModeTab.SCREEN_RGB &&
@@ -511,7 +513,11 @@ internal fun MainScreenContent(
             onOpenSettings = onOpenSettings
         )
 
-        if (state.isControlLocked) {
+        AnimatedVisibility(
+            visible = state.isControlLocked,
+            enter = fadeIn(tween(150)) + expandVertically(),
+            exit = fadeOut(tween(110)) + shrinkVertically()
+        ) {
             ControlLockBanner(onUnlock = onToggleLock)
         }
 
@@ -571,6 +577,7 @@ internal fun MainScreenContent(
                             .fillMaxHeight()
                     ) {
                         val rightPaneHeight = maxHeight
+                        val rightDockInnerWidth = (maxWidth - 28.dp).coerceAtLeast(180.dp)
                         val dockMinHeight = if (rightPaneHeight >= 310.dp) {
                             (rightPaneHeight - 168.dp).coerceAtLeast(136.dp)
                         } else {
@@ -589,6 +596,7 @@ internal fun MainScreenContent(
                                 enabled = controlsEnabled,
                                 draftSeqDurationMs = draftSeqDurationMs,
                                 minHeight = dockMinHeight,
+                                innerWidth = rightDockInnerWidth,
                                 onSelectStrobePreset = onSelectStrobePreset,
                                 onTapTempo = onTapTempo,
                                 onUpdateMorseConfig = onUpdateMorseConfig,
@@ -672,6 +680,7 @@ internal fun MainScreenContent(
                         enabled = controlsEnabled,
                         draftSeqDurationMs = draftSeqDurationMs,
                         minHeight = dockMinH,
+                        innerWidth = (containerMaxWidth - 28.dp).coerceAtLeast(180.dp),
                         onSelectStrobePreset = onSelectStrobePreset,
                         onTapTempo = onTapTempo,
                         onUpdateMorseConfig = onUpdateMorseConfig,
@@ -715,12 +724,22 @@ private fun InstrumentTopBar(
         isLive -> "LIVE"
         else -> stringResource(R.string.status_off)
     }
-    val statusDotColor = when {
+    val targetDotColor = when {
         state.hardwareState is TorchHardwareState.InUseByOtherApp ||
             state.hardwareState is TorchHardwareState.ThermalLimited -> MaterialTheme.colorScheme.error
         isLive -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.outline
     }
+    val statusDotColor by animateColorAsState(
+        targetValue = targetDotColor,
+        animationSpec = tween(durationMillis = 150),
+        label = "TopStatusDot"
+    )
+    val statusTextColor by animateColorAsState(
+        targetValue = if (isLive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 150),
+        label = "TopStatusText"
+    )
 
     val timerText = state.autoOffRemainingMs?.let { formatCountdown(it) }
         ?: state.autoOffDurationMs?.let { "${it / 60_000L}m" }
@@ -758,12 +777,20 @@ private fun InstrumentTopBar(
                             .clip(CircleShape)
                             .background(statusDotColor)
                     )
-                    Text(
-                        text = statusText,
-                        style = NumericTextStyle,
-                        color = if (isLive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    AnimatedContent(
+                        targetState = statusText,
+                        transitionSpec = {
+                            fadeIn(tween(120)) togetherWith fadeOut(tween(80)) using SizeTransform(clip = false)
+                        },
+                        label = "TopStatusLabel"
+                    ) { text ->
+                        Text(
+                            text = text,
+                            style = NumericTextStyle,
+                            color = statusTextColor,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }
@@ -798,14 +825,25 @@ private fun InstrumentTopBar(
                 }
             }
 
+            val lockTint by animateColorAsState(
+                targetValue = if (state.isControlLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                animationSpec = tween(durationMillis = 140),
+                label = "LockIconTint"
+            )
             IconButton(onClick = onToggleLock) {
-                Icon(
-                    imageVector = if (state.isControlLocked) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                    contentDescription = stringResource(
-                        if (state.isControlLocked) R.string.cd_unlock_controls else R.string.cd_lock_controls
-                    ),
-                    tint = if (state.isControlLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
+                Crossfade(
+                    targetState = state.isControlLocked,
+                    animationSpec = tween(durationMillis = 140),
+                    label = "LockIcon"
+                ) { locked ->
+                    Icon(
+                        imageVector = if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+                        contentDescription = stringResource(
+                            if (locked) R.string.cd_unlock_controls else R.string.cd_lock_controls
+                        ),
+                        tint = lockTint
+                    )
+                }
             }
             IconButton(onClick = onOpenSettings, enabled = enabled) {
                 Icon(
@@ -823,6 +861,11 @@ private fun ReadoutStrip(
     accentColor: Color,
     minHeight: Dp = 0.dp
 ) {
+    val animatedAccent by animateColorAsState(
+        targetValue = accentColor,
+        animationSpec = tween(durationMillis = 160),
+        label = "ReadoutAccent"
+    )
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -916,12 +959,12 @@ private fun ReadoutStrip(
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = accentColor.copy(alpha = 0.18f)
+                            color = animatedAccent.copy(alpha = 0.18f)
                         ) {
                             Text(
                                 text = badge,
                                 style = NumericTextStyle,
-                                color = accentColor,
+                                color = animatedAccent,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -933,7 +976,11 @@ private fun ReadoutStrip(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (showWarning) {
+                    AnimatedVisibility(
+                        visible = showWarning,
+                        enter = fadeIn(tween(130)) + expandVertically(),
+                        exit = fadeOut(tween(90)) + shrinkVertically()
+                    ) {
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.errorContainer
@@ -965,7 +1012,7 @@ private fun ReadoutStrip(
                 }
             }
 
-            // Live miniature visualizer: Bass/Mid/High bars + active color swatch.
+            // Live miniature visualizer: GPU-scaled Bass/Mid/High bars + active color swatch.
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -987,23 +1034,38 @@ private fun ReadoutStrip(
                         Triple(0.28f, 0.55f, 0.35f)
                     }
                 }
+                val barTint by animateColorAsState(
+                    targetValue = if (state.isOn || state.selectedTab == UiModeTab.SCREEN_RGB) {
+                        animatedAccent.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    animationSpec = tween(durationMillis = 150),
+                    label = "ReadoutBarTint"
+                )
                 Box(
                     modifier = Modifier
                         .width(6.dp)
                         .height(26.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(accentColor)
+                        .background(animatedAccent)
                 )
-                listOf(b1, b2, b3).forEach { frac ->
+                listOf(b1, b2, b3).forEachIndexed { idx, frac ->
+                    val animScale by animateFloatAsState(
+                        targetValue = frac,
+                        animationSpec = tween(durationMillis = 120),
+                        label = "ReadoutBar$idx"
+                    )
                     Box(
                         modifier = Modifier
                             .width(4.dp)
-                            .height((26f * frac).dp)
+                            .height(26.dp)
+                            .graphicsLayer {
+                                transformOrigin = TransformOrigin(0.5f, 1f)
+                                scaleY = animScale
+                            }
                             .clip(RoundedCornerShape(999.dp))
-                            .background(
-                                if (state.isOn || state.selectedTab == UiModeTab.SCREEN_RGB) accentColor.copy(alpha = 0.85f)
-                                else MaterialTheme.colorScheme.surfaceContainerHighest
-                            )
+                            .background(barTint)
                     )
                 }
             }
@@ -1369,7 +1431,8 @@ private fun ModeBottomDock(
     onOpenMorseEdit: () -> Unit,
     onOpenSoundOptions: () -> Unit,
     onOpenSequenceEdit: () -> Unit,
-    minHeight: Dp = 0.dp
+    minHeight: Dp = 0.dp,
+    innerWidth: Dp = 0.dp
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -1384,8 +1447,7 @@ private fun ModeBottomDock(
         AnimatedContent(
             targetState = state.selectedTab,
             transitionSpec = {
-                (fadeIn(animationSpec = tween(150)) + scaleIn(initialScale = 0.985f, animationSpec = tween(150))) togetherWith
-                    fadeOut(animationSpec = tween(90)) using
+                fadeIn(animationSpec = tween(120)) togetherWith fadeOut(animationSpec = tween(70)) using
                     SizeTransform(clip = false)
             },
             label = "ModeDockTransition"
@@ -1424,7 +1486,8 @@ private fun ModeBottomDock(
                     FlexPillStrip(
                         items = FlashMode.strobePresets,
                         minItemWidth = 54.dp,
-                        spacing = 6.dp
+                        spacing = 6.dp,
+                        knownWidth = innerWidth
                     ) { preset, itemModifier ->
                         val selected = abs(state.selectedStrobeHz - preset.frequencyHz) < 0.08f
                         val text = if (preset.frequencyHz % 1f == 0f) {
@@ -1482,7 +1545,8 @@ private fun ModeBottomDock(
                     FlexPillStrip(
                         items = MorseEncoder.builtInPresets,
                         minItemWidth = 58.dp,
-                        spacing = 6.dp
+                        spacing = 6.dp,
+                        knownWidth = innerWidth
                     ) { (label, msg), itemModifier ->
                         DockPill(
                             text = label,
@@ -1495,12 +1559,12 @@ private fun ModeBottomDock(
                 }
 
                 UiModeTab.SCREEN_RGB -> {
-                    // Flex color swatches: evenly fill 100% width when they fit, or scroll cleanly when narrow.
+                    // Flex color swatches without BoxWithConstraints subcomposition overhead when width is known.
                     val wheelCd = stringResource(R.string.cd_open_color_picker)
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val swatchRowContent: @Composable (Dp) -> Unit = { availW ->
                         val totalItems = 1 + quickSwatches.size
                         val spacing = 6.dp
-                        val candidateSize = (maxWidth - spacing * (totalItems - 1)) / totalItems
+                        val candidateSize = (availW - spacing * (totalItems - 1)) / totalItems
                         val fitsFlex = candidateSize >= 28.dp
                         val swatchSize = if (fitsFlex) candidateSize.coerceAtMost(40.dp) else 36.dp
 
@@ -1544,6 +1608,16 @@ private fun ModeBottomDock(
                                 } else {
                                     !state.screenRgbConfig.useKelvin && state.screenRgbConfig.primaryColorArgb == swatch.argb
                                 }
+                                val borderWidth by animateDpAsState(
+                                    targetValue = if (isSelected) 2.5.dp else 1.dp,
+                                    animationSpec = tween(durationMillis = 120),
+                                    label = "SwatchBorderW"
+                                )
+                                val borderColor by animateColorAsState(
+                                    targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.outlineVariant,
+                                    animationSpec = tween(durationMillis = 120),
+                                    label = "SwatchBorderC"
+                                )
                                 val cd = stringResource(R.string.cd_color_swatch, swatch.name)
                                 Box(
                                     modifier = Modifier
@@ -1551,8 +1625,8 @@ private fun ModeBottomDock(
                                         .clip(CircleShape)
                                         .background(Color(swatch.argb))
                                         .border(
-                                            width = if (isSelected) 2.5.dp else 1.dp,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.outlineVariant,
+                                            width = borderWidth,
+                                            color = borderColor,
                                             shape = CircleShape
                                         )
                                         .semantics { contentDescription = cd }
@@ -1569,11 +1643,19 @@ private fun ModeBottomDock(
                             }
                         }
                     }
+                    if (innerWidth > 0.dp) {
+                        swatchRowContent(innerWidth)
+                    } else {
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            swatchRowContent(maxWidth)
+                        }
+                    }
 
                     FlexPillStrip(
                         items = ScreenRgbEffect.entries,
                         minItemWidth = 76.dp,
-                        spacing = 6.dp
+                        spacing = 6.dp,
+                        knownWidth = innerWidth
                     ) { effect, itemModifier ->
                         val label = when (effect) {
                             ScreenRgbEffect.SOLID -> stringResource(R.string.rgb_effect_solid)
@@ -1619,7 +1701,8 @@ private fun ModeBottomDock(
                     FlexPillStrip(
                         items = OutputTarget.entries,
                         minItemWidth = 68.dp,
-                        spacing = 8.dp
+                        spacing = 8.dp,
+                        knownWidth = innerWidth
                     ) { target, itemModifier ->
                         val allowed = state.hasFlashUnit || target == OutputTarget.SCREEN
                         val label = when (target) {
@@ -1675,7 +1758,8 @@ private fun ModeBottomDock(
                     FlexPillStrip(
                         items = state.customSteps,
                         minItemWidth = 78.dp,
-                        spacing = 8.dp
+                        spacing = 8.dp,
+                        knownWidth = innerWidth
                     ) { step, itemModifier ->
                         DockPill(
                             text = "${if (step.isOn) "ON" else "OFF"} ${step.durationMs}ms",
@@ -1794,11 +1878,12 @@ private fun <T> FlexPillStrip(
     minItemWidth: Dp,
     spacing: Dp = 8.dp,
     modifier: Modifier = Modifier,
+    knownWidth: Dp = 0.dp,
     content: @Composable (item: T, modifier: Modifier) -> Unit
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val renderRow: @Composable (Dp) -> Unit = { availW ->
         val totalGaps = spacing * (items.size - 1).coerceAtLeast(0)
-        val fitsAllFlex = items.isNotEmpty() && (maxWidth - totalGaps) / items.size >= minItemWidth
+        val fitsAllFlex = items.isNotEmpty() && (availW - totalGaps) / items.size >= minItemWidth
         if (fitsAllFlex) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1823,6 +1908,11 @@ private fun <T> FlexPillStrip(
             }
         }
     }
+    if (knownWidth > 0.dp) {
+        Box(modifier = modifier.fillMaxWidth()) { renderRow(knownWidth) }
+    } else {
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) { renderRow(maxWidth) }
+    }
 }
 
 @Composable
@@ -1833,14 +1923,29 @@ private fun DockPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bgColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = tween(durationMillis = 120),
+        label = "DockPillBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = tween(durationMillis = 120),
+        label = "DockPillBorder"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        animationSpec = tween(durationMillis = 120),
+        label = "DockPillText"
+    )
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = bgColor,
         modifier = modifier
             .heightIn(min = 38.dp)
             .border(
                 width = 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                color = borderColor,
                 shape = RoundedCornerShape(999.dp)
             )
             .clip(RoundedCornerShape(999.dp))
@@ -1853,7 +1958,7 @@ private fun DockPill(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

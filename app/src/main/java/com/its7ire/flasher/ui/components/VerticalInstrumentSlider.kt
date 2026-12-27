@@ -1,5 +1,9 @@
 package com.its7ire.flasher.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -71,6 +76,25 @@ fun VerticalInstrumentSlider(
     val latestOnChange by rememberUpdatedState(onValueChange)
     val latestOnFinish by rememberUpdatedState(onValueChangeFinished)
     var measuredHeightPx by remember { mutableFloatStateOf(1f) }
+    var isDragging by remember { mutableStateOf(false) }
+
+    // Smoothly glide on preset/mode jumps while staying instant 1:1 during finger drag.
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 560f),
+        label = "SliderFraction"
+    )
+    val displayFraction = if (isDragging) fraction else animatedFraction
+    val animatedAccent by animateColorAsState(
+        targetValue = accentColor,
+        animationSpec = tween(durationMillis = 150),
+        label = "SliderAccent"
+    )
+    val animatedThumb by animateColorAsState(
+        targetValue = thumbColor,
+        animationSpec = tween(durationMillis = 150),
+        label = "SliderThumb"
+    )
 
     val trackShape = RoundedCornerShape(999.dp)
     val trackBg = MaterialTheme.colorScheme.surfaceContainerLowest
@@ -87,7 +111,7 @@ fun VerticalInstrumentSlider(
         Text(
             text = valueText,
             style = NumericTextStyle,
-            color = accentColor,
+            color = animatedAccent,
             maxLines = 1,
             overflow = TextOverflow.Clip,
             textAlign = TextAlign.Center
@@ -126,11 +150,13 @@ fun VerticalInstrumentSlider(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
+                        isDragging = true
                         emitY(down.position.y)
                         drag(down.id) { change ->
                             change.consume()
                             emitY(change.position.y)
                         }
+                        isDragging = false
                         latestOnFinish?.invoke()
                     }
                 }
@@ -154,10 +180,10 @@ fun VerticalInstrumentSlider(
                         cornerRadius = corner
                     )
                 } else {
-                    val fillHeight = (innerHeight * fraction).coerceAtLeast(if (fraction > 0f) 6.dp.toPx() else 0f)
+                    val fillHeight = (innerHeight * displayFraction).coerceAtLeast(if (displayFraction > 0f) 6.dp.toPx() else 0f)
                     if (fillHeight > 0f) {
                         drawRoundRect(
-                            color = accentColor,
+                            color = animatedAccent,
                             topLeft = Offset(pad, pad + innerHeight - fillHeight),
                             size = Size(innerWidth, fillHeight),
                             cornerRadius = corner
@@ -168,7 +194,7 @@ fun VerticalInstrumentSlider(
                 // Crisp horizontal hardware thumb capsule.
                 val thumbHeight = 11.dp.toPx()
                 val thumbWidth = size.width - 6.dp.toPx()
-                val thumbTop = (pad + (innerHeight - thumbHeight) * (1f - fraction))
+                val thumbTop = (pad + (innerHeight - thumbHeight) * (1f - displayFraction))
                 drawRoundRect(
                     color = thumbBorder,
                     topLeft = Offset((size.width - thumbWidth) / 2f - 1.5.dp.toPx(), thumbTop - 1.5.dp.toPx()),
@@ -176,7 +202,7 @@ fun VerticalInstrumentSlider(
                     cornerRadius = CornerRadius(thumbHeight, thumbHeight)
                 )
                 drawRoundRect(
-                    color = thumbColor,
+                    color = animatedThumb,
                     topLeft = Offset((size.width - thumbWidth) / 2f, thumbTop),
                     size = Size(thumbWidth, thumbHeight),
                     cornerRadius = CornerRadius(thumbHeight, thumbHeight)

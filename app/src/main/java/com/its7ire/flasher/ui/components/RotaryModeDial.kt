@@ -1,5 +1,6 @@
 package com.its7ire.flasher.ui.components
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -167,11 +167,16 @@ fun RotaryModeDial(
     val buttonInactiveBg = MaterialTheme.colorScheme.surfaceContainer
     val buttonActiveBg = animatedAccent.copy(alpha = 0.2f)
     val inactiveIconTint = MaterialTheme.colorScheme.onSurfaceVariant
-    val powerCoreBg = if (isOn) {
-        animatedAccent
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
+    val powerCoreBg by animateColorAsState(
+        targetValue = if (isOn) animatedAccent else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = tween(durationMillis = 160),
+        label = "PowerCoreBg"
+    )
+    val powerCoreBorder by animateColorAsState(
+        targetValue = if (isOn) animatedAccent.copy(alpha = 0.9f) else surfaceBezelBorder,
+        animationSpec = tween(durationMillis = 160),
+        label = "PowerCoreBorder"
+    )
     val powerIconTint = if (isOn) {
         // Choose crisp dark or light icon depending on luminance of active color.
         val lum = 0.299f * animatedAccent.red + 0.587f * animatedAccent.green + 0.114f * animatedAccent.blue
@@ -263,52 +268,41 @@ fun RotaryModeDial(
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension / 2f
 
-            // Dynamic full-instrument color halo (dual-split when secondaryHaloColor is set).
+            // Zero-allocation layered OLED halo (avoids allocating radial Shader objects on every drag frame).
             if (secondaryHaloColor != null) {
-                drawArc(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            animatedAccent.copy(alpha = 0.42f * glowStrength),
-                            animatedAccent.copy(alpha = 0.08f * glowStrength),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius * 1.12f
-                    ),
-                    startAngle = 90f,
-                    sweepAngle = 180f,
-                    useCenter = true,
-                    topLeft = Offset(center.x - radius * 1.1f, center.y - radius * 1.1f),
-                    size = Size(radius * 2.2f, radius * 2.2f)
-                )
-                drawArc(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            animatedSecondary.copy(alpha = 0.42f * glowStrength),
-                            animatedSecondary.copy(alpha = 0.08f * glowStrength),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius * 1.12f
-                    ),
-                    startAngle = -90f,
-                    sweepAngle = 180f,
-                    useCenter = true,
-                    topLeft = Offset(center.x - radius * 1.1f, center.y - radius * 1.1f),
-                    size = Size(radius * 2.2f, radius * 2.2f)
-                )
+                listOf(1.12f to 0.10f, 0.94f to 0.14f, 0.76f to 0.18f).forEach { (scale, alpha) ->
+                    val r = radius * scale
+                    drawArc(
+                        color = animatedAccent.copy(alpha = alpha * glowStrength),
+                        startAngle = 90f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = Size(r * 2f, r * 2f)
+                    )
+                    drawArc(
+                        color = animatedSecondary.copy(alpha = alpha * glowStrength),
+                        startAngle = -90f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                        topLeft = Offset(center.x - r, center.y - r),
+                        size = Size(r * 2f, r * 2f)
+                    )
+                }
             } else {
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            animatedAccent.copy(alpha = 0.42f * glowStrength),
-                            animatedAccent.copy(alpha = 0.10f * glowStrength),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius * 1.14f
-                    ),
-                    radius = radius * 1.14f,
+                    color = animatedAccent.copy(alpha = 0.10f * glowStrength),
+                    radius = radius * 1.12f,
+                    center = center
+                )
+                drawCircle(
+                    color = animatedAccent.copy(alpha = 0.16f * glowStrength),
+                    radius = radius * 0.92f,
+                    center = center
+                )
+                drawCircle(
+                    color = animatedAccent.copy(alpha = 0.22f * glowStrength),
+                    radius = radius * 0.72f,
                     center = center
                 )
             }
@@ -452,7 +446,7 @@ fun RotaryModeDial(
                 .background(powerCoreBg)
                 .border(
                     width = 2.dp,
-                    color = if (isOn) animatedAccent.copy(alpha = 0.9f) else surfaceBezelBorder,
+                    color = powerCoreBorder,
                     shape = CircleShape
                 )
                 .semantics {
@@ -471,12 +465,18 @@ fun RotaryModeDial(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (isOn) (runningSlot?.icon ?: activeSlot.icon) else Icons.Filled.PowerSettingsNew,
-                contentDescription = null,
-                tint = powerIconTint,
-                modifier = Modifier.size(coreSize * 0.38f)
-            )
+            Crossfade(
+                targetState = if (isOn) (runningSlot?.icon ?: activeSlot.icon) else Icons.Filled.PowerSettingsNew,
+                animationSpec = tween(durationMillis = 140),
+                label = "PowerCoreIcon"
+            ) { icon ->
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = powerIconTint,
+                    modifier = Modifier.size(coreSize * 0.38f)
+                )
+            }
         }
     }
 }
