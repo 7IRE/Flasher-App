@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -510,14 +511,16 @@ internal fun MainScreenContent(
             if (isWide) {
                 Row(
                     modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val leftPaneW = containerMaxWidth * 0.52f
-                    val maxDialForWidth = leftPaneW - 120.dp
+                    val leftPaneW = (containerMaxWidth - 16.dp) * 0.50f
+                    val sliderTrackW = (leftPaneW * 0.105f).coerceIn(34.dp, 44.dp)
+                    val sliderColW = maxOf(50.dp, sliderTrackW + 14.dp)
+                    val maxDialForWidth = leftPaneW - (sliderColW * 2) - 10.dp
                     val maxDialForHeight = containerMaxHeight - 8.dp
-                    val dialSize = minOf(maxDialForWidth, maxDialForHeight).coerceIn(156.dp, 256.dp)
-                    val sliderH = (containerMaxHeight - 56.dp).coerceIn(124.dp, 228.dp)
+                    val dialSize = minOf(maxDialForWidth, maxDialForHeight).coerceIn(156.dp, 320.dp)
+                    val sliderH = (containerMaxHeight - 52.dp).coerceIn(124.dp, 290.dp)
 
                     CenterInstrumentRow(
                         state = state,
@@ -526,6 +529,7 @@ internal fun MainScreenContent(
                         secondaryHaloColor = secondaryHaloColor,
                         dialSize = dialSize,
                         sliderHeight = sliderH,
+                        sliderTrackWidth = sliderTrackW,
                         draftSeqDurationMs = draftSeqDurationMs,
                         onDraftSeqDurationChange = onDraftSeqDurationChange,
                         onSelectTab = onSelectTab,
@@ -540,110 +544,144 @@ internal fun MainScreenContent(
                         onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
                         onUpdateMicSyncConfig = onUpdateMicSyncConfig,
                         onCustomLoopChange = onCustomLoopChange,
-                        modifier = Modifier.weight(0.52f)
+                        modifier = Modifier.weight(0.50f)
                     )
 
-                    // Scrollable right pane so tall mode docks (e.g. Color mode) never squish on short landscape screens.
-                    Column(
+                    // Right pane expands to fill height cleanly on tablets and scrolls without squishing on short phones.
+                    BoxWithConstraints(
                         modifier = Modifier
-                            .weight(0.48f)
+                            .weight(0.50f)
                             .fillMaxHeight()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                     ) {
-                        ReadoutStrip(state = state, accentColor = dialAccent)
-                        ModeBottomDock(
-                            state = state,
-                            hasMicPermission = hasMicPermission,
-                            enabled = controlsEnabled,
-                            draftSeqDurationMs = draftSeqDurationMs,
-                            onSelectStrobePreset = onSelectStrobePreset,
-                            onTapTempo = onTapTempo,
-                            onUpdateMorseConfig = onUpdateMorseConfig,
-                            onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
-                            onLaunchScreenRgb = onLaunchScreenRgb,
-                            onLaunchNightVision = onLaunchNightVision,
-                            onUpdateMicSyncConfig = onUpdateMicSyncConfig,
-                            onRequestMicPermission = onRequestMicPermission,
-                            onAddCustomStep = onAddCustomStep,
-                            onCustomLoopChange = onCustomLoopChange,
-                            onOpenColorPicker = onOpenColorPicker,
-                            onOpenMorseEdit = onOpenMorseEdit,
-                            onOpenSoundOptions = onOpenSoundOptions,
-                            onOpenSequenceEdit = onOpenSequenceEdit
-                        )
-                        SavedPresetsStrip(
-                            presets = state.savedPresets,
-                            enabled = controlsEnabled,
-                            onApply = onApplyPreset,
-                            onOpenManager = onOpenPresetManager
-                        )
+                        val rightPaneHeight = maxHeight
+                        val dockMinHeight = if (rightPaneHeight >= 310.dp) {
+                            (rightPaneHeight - 168.dp).coerceAtLeast(136.dp)
+                        } else {
+                            0.dp
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                        ) {
+                            ReadoutStrip(state = state, accentColor = dialAccent)
+                            ModeBottomDock(
+                                state = state,
+                                hasMicPermission = hasMicPermission,
+                                enabled = controlsEnabled,
+                                draftSeqDurationMs = draftSeqDurationMs,
+                                minHeight = dockMinHeight,
+                                onSelectStrobePreset = onSelectStrobePreset,
+                                onTapTempo = onTapTempo,
+                                onUpdateMorseConfig = onUpdateMorseConfig,
+                                onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
+                                onLaunchScreenRgb = onLaunchScreenRgb,
+                                onLaunchNightVision = onLaunchNightVision,
+                                onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                                onRequestMicPermission = onRequestMicPermission,
+                                onAddCustomStep = onAddCustomStep,
+                                onCustomLoopChange = onCustomLoopChange,
+                                onOpenColorPicker = onOpenColorPicker,
+                                onOpenMorseEdit = onOpenMorseEdit,
+                                onOpenSoundOptions = onOpenSoundOptions,
+                                onOpenSequenceEdit = onOpenSequenceEdit
+                            )
+                            SavedPresetsStrip(
+                                presets = state.savedPresets,
+                                enabled = controlsEnabled,
+                                onApply = onApplyPreset,
+                                onOpenManager = onOpenPresetManager
+                            )
+                        }
                     }
                 }
             } else {
-                // Zero-scroll portrait stack calculated mathematically from screen bounds.
-                val dialSize = (containerMaxWidth - 120.dp).coerceIn(176.dp, 232.dp)
-                val sliderHeight = (dialSize - 24.dp).coerceIn(148.dp, 196.dp)
+                // Flex portrait sizing: dial & sliders expand to fill tall screens with zero dead voids.
+                val dockEstimate = when (state.selectedTab) {
+                    UiModeTab.SCREEN_RGB, UiModeTab.SEQUENCE -> 174.dp
+                    UiModeTab.STEADY -> 114.dp
+                    else -> 126.dp
+                }
+                val readoutEstimate = if (
+                    (state.selectedTab == UiModeTab.STROBE && state.selectedStrobeHz > FlashMode.Strobe.PHOTOSENSITIVE_WARNING_HZ) ||
+                    (state.selectedTab == UiModeTab.SCREEN_RGB && state.screenRgbConfig.effect == ScreenRgbEffect.SIREN)
+                ) 104.dp else 78.dp
+                val presetsEstimate = 44.dp
+                val gapsEstimate = 28.dp
+                val availableCenterH = (containerMaxHeight - readoutEstimate - dockEstimate - presetsEstimate - gapsEstimate)
+                    .coerceAtLeast(180.dp)
+                val sliderTrackW = (containerMaxWidth * 0.10f).coerceIn(36.dp, 46.dp)
+                val sliderColW = maxOf(52.dp, sliderTrackW + 14.dp)
+                val maxDialForWidth = containerMaxWidth - (sliderColW * 2) - 12.dp
+                val dialSize = minOf(maxDialForWidth, availableCenterH).coerceIn(176.dp, 316.dp)
+                val sliderHeight = (availableCenterH - 52.dp).coerceIn(156.dp, 300.dp)
 
                 Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ReadoutStrip(state = state, accentColor = dialAccent)
 
-                    CenterInstrumentRow(
-                        state = state,
-                        enabled = controlsEnabled,
-                        dialAccent = dialAccent,
-                        secondaryHaloColor = secondaryHaloColor,
-                        dialSize = dialSize,
-                        sliderHeight = sliderHeight,
-                        draftSeqDurationMs = draftSeqDurationMs,
-                        onDraftSeqDurationChange = onDraftSeqDurationChange,
-                        onSelectTab = onSelectTab,
-                        onTogglePower = onTogglePower,
-                        onStrengthChange = onStrengthChange,
-                        onAutoOffChange = onAutoOffChange,
-                        onFrequencyPreviewChange = onFrequencyPreviewChange,
-                        onFrequencyCommit = onFrequencyCommit,
-                        onDutyPreviewChange = onDutyPreviewChange,
-                        onDutyCommit = onDutyCommit,
-                        onUpdateMorseConfig = onUpdateMorseConfig,
-                        onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
-                        onUpdateMicSyncConfig = onUpdateMicSyncConfig,
-                        onCustomLoopChange = onCustomLoopChange,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ModeBottomDock(
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CenterInstrumentRow(
                             state = state,
-                            hasMicPermission = hasMicPermission,
                             enabled = controlsEnabled,
+                            dialAccent = dialAccent,
+                            secondaryHaloColor = secondaryHaloColor,
+                            dialSize = dialSize,
+                            sliderHeight = sliderHeight,
+                            sliderTrackWidth = sliderTrackW,
                             draftSeqDurationMs = draftSeqDurationMs,
-                            onSelectStrobePreset = onSelectStrobePreset,
-                            onTapTempo = onTapTempo,
+                            onDraftSeqDurationChange = onDraftSeqDurationChange,
+                            onSelectTab = onSelectTab,
+                            onTogglePower = onTogglePower,
+                            onStrengthChange = onStrengthChange,
+                            onAutoOffChange = onAutoOffChange,
+                            onFrequencyPreviewChange = onFrequencyPreviewChange,
+                            onFrequencyCommit = onFrequencyCommit,
+                            onDutyPreviewChange = onDutyPreviewChange,
+                            onDutyCommit = onDutyCommit,
                             onUpdateMorseConfig = onUpdateMorseConfig,
                             onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
-                            onLaunchScreenRgb = onLaunchScreenRgb,
-                            onLaunchNightVision = onLaunchNightVision,
                             onUpdateMicSyncConfig = onUpdateMicSyncConfig,
-                            onRequestMicPermission = onRequestMicPermission,
-                            onAddCustomStep = onAddCustomStep,
                             onCustomLoopChange = onCustomLoopChange,
-                            onOpenColorPicker = onOpenColorPicker,
-                            onOpenMorseEdit = onOpenMorseEdit,
-                            onOpenSoundOptions = onOpenSoundOptions,
-                            onOpenSequenceEdit = onOpenSequenceEdit
-                        )
-
-                        SavedPresetsStrip(
-                            presets = state.savedPresets,
-                            enabled = controlsEnabled,
-                            onApply = onApplyPreset,
-                            onOpenManager = onOpenPresetManager
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
+
+                    ModeBottomDock(
+                        state = state,
+                        hasMicPermission = hasMicPermission,
+                        enabled = controlsEnabled,
+                        draftSeqDurationMs = draftSeqDurationMs,
+                        onSelectStrobePreset = onSelectStrobePreset,
+                        onTapTempo = onTapTempo,
+                        onUpdateMorseConfig = onUpdateMorseConfig,
+                        onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
+                        onLaunchScreenRgb = onLaunchScreenRgb,
+                        onLaunchNightVision = onLaunchNightVision,
+                        onUpdateMicSyncConfig = onUpdateMicSyncConfig,
+                        onRequestMicPermission = onRequestMicPermission,
+                        onAddCustomStep = onAddCustomStep,
+                        onCustomLoopChange = onCustomLoopChange,
+                        onOpenColorPicker = onOpenColorPicker,
+                        onOpenMorseEdit = onOpenMorseEdit,
+                        onOpenSoundOptions = onOpenSoundOptions,
+                        onOpenSequenceEdit = onOpenSequenceEdit
+                    )
+
+                    SavedPresetsStrip(
+                        presets = state.savedPresets,
+                        enabled = controlsEnabled,
+                        onApply = onApplyPreset,
+                        onOpenManager = onOpenPresetManager
+                    )
                 }
             }
         }
@@ -971,7 +1009,8 @@ private fun CenterInstrumentRow(
     onUpdateScreenRgbConfig: ((ScreenRgbConfig) -> ScreenRgbConfig) -> Unit,
     onUpdateMicSyncConfig: ((MicSyncConfig) -> MicSyncConfig) -> Unit,
     onCustomLoopChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sliderTrackWidth: Dp = 36.dp
 ) {
     val rainbowGradient = remember {
         (0..6).map { i -> Color(ColorUtils.hsvToArgb((i * 60f) % 360f, 1f, 1f)) }
@@ -1033,7 +1072,7 @@ private fun CenterInstrumentRow(
                 enabled = enabled && state.supportsTorchStrength && state.hasFlashUnit,
                 accentColor = MaterialTheme.colorScheme.primary,
                 trackGradient = listOf(Color(0xFF4A2511), Color(0xFFFFB088), Color.White),
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { onStrengthChange(it.roundToInt()) }
             )
 
@@ -1050,7 +1089,7 @@ private fun CenterInstrumentRow(
                     MaterialTheme.colorScheme.primary,
                     MaterialTheme.colorScheme.error
                 ),
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { onFrequencyPreviewChange((it * 10f).roundToInt() / 10f) },
                 onValueChangeFinished = onFrequencyCommit
             )
@@ -1063,7 +1102,7 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.slider_wpm),
                 enabled = enabled,
                 accentColor = MaterialTheme.colorScheme.primary,
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { raw -> onUpdateMorseConfig { it.copy(wpm = raw.roundToInt()) } }
             )
 
@@ -1080,7 +1119,7 @@ private fun CenterInstrumentRow(
                         accentColor = kelvinCol,
                         thumbColor = kelvinCol,
                         trackGradient = kelvinGradient,
-                        trackHeight = sliderHeight,
+                        trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                         onValueChange = { k -> onUpdateScreenRgbConfig { it.copy(useKelvin = true, kelvin = k) } }
                     )
                 } else {
@@ -1095,7 +1134,7 @@ private fun CenterInstrumentRow(
                         accentColor = hueCol,
                         thumbColor = Color(state.screenRgbConfig.primaryColorArgb),
                         trackGradient = rainbowGradient,
-                        trackHeight = sliderHeight,
+                        trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                         onValueChange = { raw ->
                             val safeHue = raw.coerceIn(0f, 359f)
                             preservedHue = safeHue
@@ -1122,7 +1161,7 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.slider_sens),
                 enabled = enabled,
                 accentColor = MaterialTheme.colorScheme.secondary,
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { v -> onUpdateMicSyncConfig { it.copy(sensitivity = v) } }
             )
 
@@ -1139,7 +1178,7 @@ private fun CenterInstrumentRow(
                     accessibilityLabel = stringResource(R.string.slider_step),
                     enabled = enabled,
                     accentColor = MaterialTheme.colorScheme.secondary,
-                    trackHeight = sliderHeight,
+                    trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                     onValueChange = onDraftSeqDurationChange
                 )
             }
@@ -1172,7 +1211,7 @@ private fun CenterInstrumentRow(
                     accessibilityLabel = stringResource(R.string.timer_label),
                     enabled = enabled,
                     accentColor = MaterialTheme.colorScheme.secondary,
-                    trackHeight = sliderHeight,
+                    trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                     onValueChange = { raw ->
                         val mins = raw.roundToLong()
                         onAutoOffChange(if (mins <= 0L) null else mins * 60_000L)
@@ -1188,7 +1227,7 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.cd_duty_slider),
                 enabled = enabled,
                 accentColor = MaterialTheme.colorScheme.secondary,
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = onDutyPreviewChange,
                 onValueChangeFinished = onDutyCommit
             )
@@ -1201,7 +1240,7 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.slider_pause),
                 enabled = enabled,
                 accentColor = MaterialTheme.colorScheme.secondary,
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { secs -> onUpdateMorseConfig { it.copy(loopPauseMs = secs.roundToInt() * 1_000L) } }
             )
 
@@ -1220,7 +1259,7 @@ private fun CenterInstrumentRow(
                         enabled = enabled,
                         accentColor = MaterialTheme.colorScheme.secondary,
                         trackGradient = listOf(Color(0xFF8CFF9E), Color.White, Color(0xFFFF8CF2)),
-                        trackHeight = sliderHeight,
+                        trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                         onValueChange = { t -> onUpdateScreenRgbConfig { it.copy(useKelvin = true, tint = t) } }
                     )
                 } else {
@@ -1235,7 +1274,7 @@ private fun CenterInstrumentRow(
                         accentColor = fullHue,
                         thumbColor = Color(state.screenRgbConfig.primaryColorArgb),
                         trackGradient = listOf(Color.White, fullHue),
-                        trackHeight = sliderHeight,
+                        trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                         onValueChange = { s ->
                             onUpdateScreenRgbConfig {
                                 it.copy(useKelvin = false, primaryColorArgb = ColorUtils.hsvToArgb(effectiveHue, s, 1f))
@@ -1253,7 +1292,7 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.slider_thresh),
                 enabled = enabled,
                 accentColor = MaterialTheme.colorScheme.primary,
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = { v -> onUpdateMicSyncConfig { it.copy(threshold = v) } }
             )
 
@@ -1265,7 +1304,7 @@ private fun CenterInstrumentRow(
                 accessibilityLabel = stringResource(R.string.slider_steps),
                 enabled = false,
                 accentColor = MaterialTheme.colorScheme.primary,
-                trackHeight = sliderHeight,
+                trackHeight = sliderHeight, trackWidth = sliderTrackWidth,
                 onValueChange = {}
             )
         }
@@ -1291,7 +1330,8 @@ private fun ModeBottomDock(
     onOpenColorPicker: () -> Unit,
     onOpenMorseEdit: () -> Unit,
     onOpenSoundOptions: () -> Unit,
-    onOpenSequenceEdit: () -> Unit
+    onOpenSequenceEdit: () -> Unit,
+    minHeight: Dp = 0.dp
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -1300,78 +1340,71 @@ private fun ModeBottomDock(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = minHeight)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
         ) {
             when (state.selectedTab) {
-                UiModeTab.STEADY -> Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                UiModeTab.STEADY -> {
                     Text(
                         text = if (state.supportsTorchStrength) {
                             stringResource(R.string.steady_strength_value, state.steadyStrengthLevel, state.maxStrengthLevel)
                         } else {
                             stringResource(R.string.steady_single_level_note)
                         },
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     DockActionPill(
                         text = stringResource(R.string.rgb_effect_night_red),
                         icon = Icons.Filled.NightlightRound,
                         tint = NightVisionRed,
                         enabled = enabled,
-                        onClick = onLaunchNightVision
+                        onClick = onLaunchNightVision,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 UiModeTab.STROBE -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FlashMode.strobePresets.forEach { preset ->
-                            val selected = abs(state.selectedStrobeHz - preset.frequencyHz) < 0.08f
-                            val text = if (preset.frequencyHz % 1f == 0f) {
-                                "${preset.frequencyHz.toInt()} Hz"
-                            } else {
-                                "${preset.frequencyHz} Hz"
-                            }
-                            DockPill(
-                                text = text,
-                                selected = selected,
-                                enabled = enabled,
-                                onClick = { onSelectStrobePreset(preset.frequencyHz) }
-                            )
+                    FlexPillStrip(
+                        items = FlashMode.strobePresets,
+                        minItemWidth = 62.dp,
+                        spacing = 8.dp
+                    ) { preset, itemModifier ->
+                        val selected = abs(state.selectedStrobeHz - preset.frequencyHz) < 0.08f
+                        val text = if (preset.frequencyHz % 1f == 0f) {
+                            "${preset.frequencyHz.toInt()} Hz"
+                        } else {
+                            "${preset.frequencyHz} Hz"
                         }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        DockActionPill(
-                            text = stringResource(R.string.strobe_tap_tempo),
-                            icon = Icons.Filled.TouchApp,
+                        DockPill(
+                            text = text,
+                            selected = selected,
                             enabled = enabled,
-                            onClick = {
-                                if (state.userPrefs.hapticsEnabled) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                onTapTempo()
-                            }
+                            onClick = { onSelectStrobePreset(preset.frequencyHz) },
+                            modifier = itemModifier
                         )
                     }
+                    DockActionPill(
+                        text = stringResource(R.string.strobe_tap_tempo),
+                        icon = Icons.Filled.TouchApp,
+                        enabled = enabled,
+                        onClick = {
+                            if (state.userPrefs.hapticsEnabled) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onTapTempo()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 UiModeTab.MORSE -> {
@@ -1381,7 +1414,7 @@ private fun ModeBottomDock(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = preview.morseText.ifEmpty { stringResource(R.string.morse_preview_empty) },
@@ -1392,7 +1425,6 @@ private fun ModeBottomDock(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         DockActionPill(
                             text = stringResource(R.string.action_edit_message),
                             icon = Icons.Filled.Edit,
@@ -1400,111 +1432,122 @@ private fun ModeBottomDock(
                             onClick = onOpenMorseEdit
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        MorseEncoder.builtInPresets.forEach { (label, msg) ->
-                            DockPill(
-                                text = label,
-                                selected = state.morseConfig.message.equals(msg, ignoreCase = true),
-                                enabled = enabled,
-                                onClick = { onUpdateMorseConfig { it.copy(message = msg) } }
-                            )
-                        }
+                    FlexPillStrip(
+                        items = MorseEncoder.builtInPresets,
+                        minItemWidth = 68.dp,
+                        spacing = 8.dp
+                    ) { (label, msg), itemModifier ->
+                        DockPill(
+                            text = label,
+                            selected = state.morseConfig.message.equals(msg, ignoreCase = true),
+                            enabled = enabled,
+                            onClick = { onUpdateMorseConfig { it.copy(message = msg) } },
+                            modifier = itemModifier
+                        )
                     }
                 }
 
                 UiModeTab.SCREEN_RGB -> {
-                    // Instant 1-tap visual color swatches (comfortable 36dp thumb targets) + 2D Color Wheel trigger.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val wheelCd = stringResource(R.string.cd_open_color_picker)
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                                .semantics { contentDescription = wheelCd }
-                                .clickable(enabled = enabled, onClick = onOpenColorPicker),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Add,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                    // Flex color swatches: evenly fill 100% width when they fit, or scroll cleanly when narrow.
+                    val wheelCd = stringResource(R.string.cd_open_color_picker)
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val totalItems = 1 + quickSwatches.size
+                        val spacing = 6.dp
+                        val candidateSize = (maxWidth - spacing * (totalItems - 1)) / totalItems
+                        val fitsFlex = candidateSize >= 28.dp
+                        val swatchSize = if (fitsFlex) candidateSize.coerceAtMost(40.dp) else 36.dp
 
-                        quickSwatches.forEach { swatch ->
-                            val isSelected = if (swatch.useKelvin) {
-                                state.screenRgbConfig.useKelvin && abs(state.screenRgbConfig.kelvin - swatch.kelvin) < 250f
+                        val swatchRowModifier = if (fitsFlex) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        }
+                        Row(
+                            modifier = swatchRowModifier,
+                            horizontalArrangement = if (fitsFlex) {
+                                Arrangement.SpaceBetween
                             } else {
-                                !state.screenRgbConfig.useKelvin && state.screenRgbConfig.primaryColorArgb == swatch.argb
-                            }
-                            val cd = stringResource(R.string.cd_color_swatch, swatch.name)
+                                Arrangement.spacedBy(8.dp)
+                            },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(swatchSize)
                                     .clip(CircleShape)
-                                    .background(Color(swatch.argb))
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 1.dp,
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.outlineVariant,
-                                        shape = CircleShape
-                                    )
-                                    .semantics { contentDescription = cd }
-                                    .clickable(enabled = enabled) {
-                                        onUpdateScreenRgbConfig {
-                                            if (swatch.useKelvin) {
-                                                it.copy(useKelvin = true, kelvin = swatch.kelvin, effect = ScreenRgbEffect.SOLID)
-                                            } else {
-                                                it.copy(useKelvin = false, primaryColorArgb = swatch.argb)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                    .semantics { contentDescription = wheelCd }
+                                    .clickable(enabled = enabled, onClick = onOpenColorPicker),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size((swatchSize * 0.5f).coerceIn(16.dp, 22.dp))
+                                )
+                            }
+
+                            quickSwatches.forEach { swatch ->
+                                val isSelected = if (swatch.useKelvin) {
+                                    state.screenRgbConfig.useKelvin && abs(state.screenRgbConfig.kelvin - swatch.kelvin) < 250f
+                                } else {
+                                    !state.screenRgbConfig.useKelvin && state.screenRgbConfig.primaryColorArgb == swatch.argb
+                                }
+                                val cd = stringResource(R.string.cd_color_swatch, swatch.name)
+                                Box(
+                                    modifier = Modifier
+                                        .size(swatchSize)
+                                        .clip(CircleShape)
+                                        .background(Color(swatch.argb))
+                                        .border(
+                                            width = if (isSelected) 2.5.dp else 1.dp,
+                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.outlineVariant,
+                                            shape = CircleShape
+                                        )
+                                        .semantics { contentDescription = cd }
+                                        .clickable(enabled = enabled) {
+                                            onUpdateScreenRgbConfig {
+                                                if (swatch.useKelvin) {
+                                                    it.copy(useKelvin = true, kelvin = swatch.kelvin, effect = ScreenRgbEffect.SOLID)
+                                                } else {
+                                                    it.copy(useKelvin = false, primaryColorArgb = swatch.argb)
+                                                }
                                             }
                                         }
-                                    }
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ScreenRgbEffect.entries.forEach { effect ->
-                            val label = when (effect) {
-                                ScreenRgbEffect.SOLID -> stringResource(R.string.rgb_effect_solid)
-                                ScreenRgbEffect.BREATHING -> stringResource(R.string.rgb_effect_breathing)
-                                ScreenRgbEffect.RAINBOW -> stringResource(R.string.rgb_effect_rainbow)
-                                ScreenRgbEffect.CANDLE_FLICKER -> stringResource(R.string.rgb_effect_candle)
-                                ScreenRgbEffect.SIREN -> stringResource(R.string.rgb_effect_siren)
-                                ScreenRgbEffect.DUAL_SPLIT -> stringResource(R.string.rgb_effect_dual_split)
-                                ScreenRgbEffect.NIGHT_RED -> stringResource(R.string.rgb_effect_night_red)
+                                )
                             }
-                            DockPill(
-                                text = label,
-                                selected = state.screenRgbConfig.effect == effect,
-                                enabled = enabled,
-                                onClick = { onUpdateScreenRgbConfig { it.copy(effect = effect) } }
-                            )
                         }
                     }
 
+                    FlexPillStrip(
+                        items = ScreenRgbEffect.entries,
+                        minItemWidth = 86.dp,
+                        spacing = 8.dp
+                    ) { effect, itemModifier ->
+                        val label = when (effect) {
+                            ScreenRgbEffect.SOLID -> stringResource(R.string.rgb_effect_solid)
+                            ScreenRgbEffect.BREATHING -> stringResource(R.string.rgb_effect_breathing)
+                            ScreenRgbEffect.RAINBOW -> stringResource(R.string.rgb_effect_rainbow)
+                            ScreenRgbEffect.CANDLE_FLICKER -> stringResource(R.string.rgb_effect_candle)
+                            ScreenRgbEffect.SIREN -> stringResource(R.string.rgb_effect_siren)
+                            ScreenRgbEffect.DUAL_SPLIT -> stringResource(R.string.rgb_effect_dual_split)
+                            ScreenRgbEffect.NIGHT_RED -> stringResource(R.string.rgb_effect_night_red)
+                        }
+                        DockPill(
+                            text = label,
+                            selected = state.screenRgbConfig.effect == effect,
+                            enabled = enabled,
+                            onClick = { onUpdateScreenRgbConfig { it.copy(effect = effect) } },
+                            modifier = itemModifier
+                        )
+                    }
+
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1512,43 +1555,41 @@ private fun ModeBottomDock(
                             text = stringResource(R.string.action_edit_color),
                             icon = Icons.Filled.Palette,
                             enabled = enabled,
-                            onClick = onOpenColorPicker
+                            onClick = onOpenColorPicker,
+                            modifier = Modifier.weight(1f)
                         )
                         DockActionPill(
                             text = stringResource(R.string.action_fullscreen),
                             icon = Icons.Filled.OpenInFull,
                             enabled = enabled,
-                            onClick = onLaunchScreenRgb
+                            onClick = onLaunchScreenRgb,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
                 UiModeTab.MIC_SYNC -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutputTarget.entries.forEach { target ->
-                            val allowed = state.hasFlashUnit || target == OutputTarget.SCREEN
-                            val label = when (target) {
-                                OutputTarget.TORCH -> stringResource(R.string.target_torch)
-                                OutputTarget.SCREEN -> stringResource(R.string.target_screen)
-                                OutputTarget.BOTH -> stringResource(R.string.target_both)
-                            }
-                            DockPill(
-                                text = label,
-                                selected = state.micSyncConfig.target == target,
-                                enabled = enabled && allowed,
-                                onClick = { onUpdateMicSyncConfig { it.copy(target = target) } }
-                            )
+                    FlexPillStrip(
+                        items = OutputTarget.entries,
+                        minItemWidth = 76.dp,
+                        spacing = 8.dp
+                    ) { target, itemModifier ->
+                        val allowed = state.hasFlashUnit || target == OutputTarget.SCREEN
+                        val label = when (target) {
+                            OutputTarget.TORCH -> stringResource(R.string.target_torch)
+                            OutputTarget.SCREEN -> stringResource(R.string.target_screen)
+                            OutputTarget.BOTH -> stringResource(R.string.target_both)
                         }
+                        DockPill(
+                            text = label,
+                            selected = state.micSyncConfig.target == target,
+                            enabled = enabled && allowed,
+                            onClick = { onUpdateMicSyncConfig { it.copy(target = target) } },
+                            modifier = itemModifier
+                        )
                     }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1556,7 +1597,8 @@ private fun ModeBottomDock(
                             DockActionPill(
                                 text = stringResource(R.string.permission_allow),
                                 enabled = enabled,
-                                onClick = onRequestMicPermission
+                                onClick = onRequestMicPermission,
+                                modifier = Modifier.weight(1f)
                             )
                         } else if (state.micSyncConfig.target != OutputTarget.TORCH) {
                             DockActionPill(
@@ -1564,14 +1606,16 @@ private fun ModeBottomDock(
                                 icon = Icons.Filled.OpenInFull,
                                 tint = MaterialTheme.colorScheme.secondary,
                                 enabled = enabled,
-                                onClick = onLaunchScreenRgb
+                                onClick = onLaunchScreenRgb,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         DockActionPill(
                             text = stringResource(R.string.action_sound_options),
                             icon = Icons.Filled.Tune,
                             enabled = enabled,
-                            onClick = onOpenSoundOptions
+                            onClick = onOpenSoundOptions,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -1581,38 +1625,42 @@ private fun ModeBottomDock(
                         CustomPattern.MIN_STEP_DURATION_MS,
                         CustomPattern.MAX_STEP_DURATION_MS
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        state.customSteps.forEach { step ->
-                            DockPill(
-                                text = "${if (step.isOn) "ON" else "OFF"} ${step.durationMs}ms",
-                                selected = step.isOn,
-                                enabled = false,
-                                onClick = {}
-                            )
-                        }
+                    FlexPillStrip(
+                        items = state.customSteps,
+                        minItemWidth = 78.dp,
+                        spacing = 8.dp
+                    ) { step, itemModifier ->
+                        DockPill(
+                            text = "${if (step.isOn) "ON" else "OFF"} ${step.durationMs}ms",
+                            selected = step.isOn,
+                            enabled = false,
+                            onClick = {},
+                            modifier = itemModifier
+                        )
                     }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         DockActionPill(
                             text = stringResource(R.string.sequence_add_on),
                             enabled = enabled && state.customSteps.size < CustomPattern.MAX_STEPS,
-                            onClick = { onAddCustomStep(TimedStep(isOn = true, durationMs = roundedMs)) }
+                            onClick = { onAddCustomStep(TimedStep(isOn = true, durationMs = roundedMs)) },
+                            modifier = Modifier.weight(1f)
                         )
                         DockActionPill(
                             text = stringResource(R.string.sequence_add_off),
                             enabled = enabled && state.customSteps.size < CustomPattern.MAX_STEPS,
-                            onClick = { onAddCustomStep(TimedStep(isOn = false, durationMs = roundedMs)) }
+                            onClick = { onAddCustomStep(TimedStep(isOn = false, durationMs = roundedMs)) },
+                            modifier = Modifier.weight(1f)
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         DockPill(
                             text = stringResource(
                                 R.string.action_loop_state,
@@ -1620,13 +1668,15 @@ private fun ModeBottomDock(
                             ),
                             selected = state.customLoop,
                             enabled = enabled,
-                            onClick = { onCustomLoopChange(!state.customLoop) }
+                            onClick = { onCustomLoopChange(!state.customLoop) },
+                            modifier = Modifier.weight(1f)
                         )
                         DockActionPill(
                             text = stringResource(R.string.action_edit_steps),
                             icon = Icons.Filled.Edit,
                             enabled = enabled,
-                            onClick = onOpenSequenceEdit
+                            onClick = onOpenSequenceEdit,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -1642,26 +1692,70 @@ private fun SavedPresetsStrip(
     onApply: (SavedPreset) -> Unit,
     onOpenManager: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        DockActionPill(
-            text = stringResource(R.string.action_manage_presets),
-            icon = Icons.Filled.BookmarkAdd,
-            enabled = enabled,
-            onClick = onOpenManager
-        )
-        presets.forEach { preset ->
+    // Combine Manage action + presets so the bar flex-fills 100% width with zero dead trailing gap.
+    val entries = remember(presets) { listOf<SavedPreset?>(null) + presets }
+    FlexPillStrip(
+        items = entries,
+        minItemWidth = 92.dp,
+        spacing = 8.dp
+    ) { item, itemModifier ->
+        if (item == null) {
+            DockActionPill(
+                text = stringResource(R.string.action_manage_presets),
+                icon = Icons.Filled.BookmarkAdd,
+                enabled = enabled,
+                onClick = onOpenManager,
+                modifier = itemModifier
+            )
+        } else {
             DockPill(
-                text = preset.name,
+                text = item.name,
                 selected = false,
                 enabled = enabled,
-                onClick = { onApply(preset) }
+                onClick = { onApply(item) },
+                modifier = itemModifier
             )
+        }
+    }
+}
+
+/**
+ * Flex-scaling strip: distributes items evenly across 100% of available width when they fit;
+ * falls back seamlessly to horizontal scrolling with consistent min item widths when narrow.
+ */
+@Composable
+private fun <T> FlexPillStrip(
+    items: List<T>,
+    minItemWidth: Dp,
+    spacing: Dp = 8.dp,
+    modifier: Modifier = Modifier,
+    content: @Composable (item: T, modifier: Modifier) -> Unit
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val totalGaps = spacing * (items.size - 1).coerceAtLeast(0)
+        val fitsAllFlex = items.isNotEmpty() && (maxWidth - totalGaps) / items.size >= minItemWidth
+        if (fitsAllFlex) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { item ->
+                    content(item, Modifier.weight(1f))
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEach { item ->
+                    content(item, Modifier.widthIn(min = minItemWidth))
+                }
+            }
         }
     }
 }
@@ -1671,12 +1765,13 @@ private fun DockPill(
     text: String,
     selected: Boolean,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 38.dp)
             .border(
                 width = 1.dp,
@@ -1688,13 +1783,14 @@ private fun DockPill(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1705,22 +1801,23 @@ private fun DockActionPill(
     text: String,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     tint: Color = MaterialTheme.colorScheme.primary
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 38.dp)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(999.dp))
             .clip(RoundedCornerShape(999.dp))
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
             if (icon != null) {
                 Icon(
@@ -1734,7 +1831,8 @@ private fun DockActionPill(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

@@ -63,7 +63,8 @@ fun VerticalInstrumentSlider(
     trackGradient: List<Color>? = null,
     thumbColor: Color = MaterialTheme.colorScheme.onSurface,
     trackHeight: Dp = 200.dp,
-    trackWidth: Dp = 36.dp
+    trackWidth: Dp = 36.dp,
+    columnWidth: Dp = maxOf(52.dp, trackWidth + 14.dp)
 ) {
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
@@ -78,7 +79,7 @@ fun VerticalInstrumentSlider(
 
     Column(
         modifier = modifier
-            .width(52.dp)
+            .width(columnWidth)
             .alpha(if (enabled) 1f else 0.45f),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
