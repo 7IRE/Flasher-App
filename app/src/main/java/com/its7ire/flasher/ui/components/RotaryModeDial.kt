@@ -140,10 +140,10 @@ fun RotaryModeDial(
     )
 
     val dialPx = with(density) { dialSize.toPx() }
-    val buttonSize = (dialSize * 0.205f).coerceIn(40.dp, 48.dp)
+    val buttonSize = (dialSize * 0.21f).coerceIn(34.dp, 48.dp)
     val buttonPx = with(density) { buttonSize.toPx() }
-    val coreSize = (dialSize * 0.37f).coerceIn(72.dp, 96.dp)
-    val orbitRadiusPx = (dialPx / 2f) - (buttonPx / 2f) - with(density) { 6.dp.toPx() }
+    val coreSize = (dialSize * 0.36f).coerceIn(60.dp, 96.dp)
+    val orbitRadiusPx = (dialPx / 2f) - (buttonPx / 2f) - with(density) { 4.dp.toPx() }
 
     val surfaceBezel = MaterialTheme.colorScheme.surfaceContainerLow
     val surfaceBezelBorder = MaterialTheme.colorScheme.outlineVariant

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkAdd
@@ -513,8 +514,10 @@ internal fun MainScreenContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val leftPaneW = containerMaxWidth * 0.52f
-                    val dialSize = (leftPaneW - 120.dp).coerceIn(184.dp, 260.dp)
-                    val sliderH = (containerMaxHeight - 56.dp).coerceIn(160.dp, 240.dp)
+                    val maxDialForWidth = leftPaneW - 120.dp
+                    val maxDialForHeight = containerMaxHeight - 8.dp
+                    val dialSize = minOf(maxDialForWidth, maxDialForHeight).coerceIn(156.dp, 256.dp)
+                    val sliderH = (containerMaxHeight - 56.dp).coerceIn(124.dp, 228.dp)
 
                     CenterInstrumentRow(
                         state = state,
@@ -537,14 +540,16 @@ internal fun MainScreenContent(
                         onUpdateScreenRgbConfig = onUpdateScreenRgbConfig,
                         onUpdateMicSyncConfig = onUpdateMicSyncConfig,
                         onCustomLoopChange = onCustomLoopChange,
-                        modifier = Modifier.weight(0.54f)
+                        modifier = Modifier.weight(0.52f)
                     )
 
+                    // Scrollable right pane so tall mode docks (e.g. Color mode) never squish on short landscape screens.
                     Column(
                         modifier = Modifier
-                            .weight(0.46f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.SpaceBetween
+                            .weight(0.48f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                     ) {
                         ReadoutStrip(state = state, accentColor = dialAccent)
                         ModeBottomDock(
@@ -1497,7 +1502,9 @@ private fun ModeBottomDock(
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1507,7 +1514,6 @@ private fun ModeBottomDock(
                             enabled = enabled,
                             onClick = onOpenColorPicker
                         )
-                        Spacer(modifier = Modifier.weight(1f))
                         DockActionPill(
                             text = stringResource(R.string.action_fullscreen),
                             icon = Icons.Filled.OpenInFull,
@@ -1540,7 +1546,9 @@ private fun ModeBottomDock(
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1559,7 +1567,6 @@ private fun ModeBottomDock(
                                 onClick = onLaunchScreenRgb
                             )
                         }
-                        Spacer(modifier = Modifier.weight(1f))
                         DockActionPill(
                             text = stringResource(R.string.action_sound_options),
                             icon = Icons.Filled.Tune,
@@ -1754,6 +1761,58 @@ private fun MainScreenDialDarkPreview() {
                     savedPresets = listOf(
                         SavedPreset("1", "Bike 3Hz", PresetKind.STROBE, strobeHz = 3f),
                         SavedPreset("2", "SOS", PresetKind.MORSE)
+                    )
+                ),
+                hasMicPermission = true,
+                draftSeqDurationMs = 250f,
+                onDraftSeqDurationChange = {},
+                onTogglePower = {},
+                onSelectTab = {},
+                onStrengthChange = {},
+                onFrequencyPreviewChange = {},
+                onFrequencyCommit = {},
+                onSelectStrobePreset = {},
+                onDutyPreviewChange = {},
+                onDutyCommit = {},
+                onTapTempo = {},
+                onUpdateMorseConfig = {},
+                onUpdateScreenRgbConfig = {},
+                onLaunchScreenRgb = {},
+                onLaunchNightVision = {},
+                onUpdateMicSyncConfig = {},
+                onRequestMicPermission = {},
+                onAddCustomStep = {},
+                onCustomLoopChange = {},
+                onApplyPreset = {},
+                onAutoOffChange = {},
+                onCycleAutoOff = {},
+                onToggleLock = {},
+                onOpenSettings = {},
+                onOpenColorPicker = {},
+                onOpenMorseEdit = {},
+                onOpenSoundOptions = {},
+                onOpenSequenceEdit = {},
+                onOpenPresetManager = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 820, heightDp = 380)
+@Composable
+private fun MainScreenDialRgbLandscapePreview() {
+    AppTheme(themeMode = ThemeMode.DARK) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            MainScreenContent(
+                state = FlasherState(
+                    selectedTab = UiModeTab.SCREEN_RGB,
+                    screenRgbConfig = ScreenRgbConfig(
+                        effect = ScreenRgbEffect.SIREN,
+                        primaryColorArgb = ColorUtils.hsvToArgb(200f, 0.9f, 1f)
+                    ),
+                    savedPresets = listOf(
+                        SavedPreset("1", "Bike 3Hz", PresetKind.STROBE, strobeHz = 3f),
+                        SavedPreset("2", "Warm 3200K", PresetKind.SCREEN_RGB, rgbUseKelvin = true, rgbKelvin = 3200f)
                     )
                 ),
                 hasMicPermission = true,
