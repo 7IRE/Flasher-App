@@ -88,7 +88,8 @@ Phases 1–4 are complete in `V2.0.0`. Prioritize from here unless the user dire
 
 | Path | Purpose |
 | --- | --- |
-| [`README.md`](./README.md) | Shipped V2.1.0 overview, exact file tree, connection diagram, permissions & quickstart |
+| [`README.md`](./README.md) | User-friendly overview, screenshots, download link & privacy summary |
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Technical file tree, connection diagram, permissions matrix & build commands |
 | [`PRIVACY.md`](./PRIVACY.md) | Play Store-ready offline / RAM-only privacy policy |
 | [`issue.md`](./issue.md) | Audited legacy issue backlog (`29/31` resolved; `58` unit tests passing) |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Branching, commits, PR checklist |
